@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+    <title>Vision &amp; Mission — Embedded &amp; Robotics Club | SRM IST Ramapuram</title>
+    <meta name="description" content="Official Charter, Vision, Mission, and Directives of the Embedded &amp; Robotics Club, Department of ECE, SRM IST Ramapuram." />
+    
+    <!-- Favicon / Chrome & Mobile Icon -->
+    <link rel="icon" type="image/png" href="assets/images/club_logo.png" />
+    <link rel="shortcut icon" type="image/png" href="assets/images/club_logo.png" />
+    <link rel="apple-touch-icon" href="assets/images/club_logo.png" />
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Vanilla CSS Stylesheet -->
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+
+    <!-- 1. Header & Navigation -->
+    <header class="navbar">
+      <div class="inst-strip">
+        <div class="inst-strip-left">
+          <img src="assets/images/srm_ramapuram_logo.png" alt="SRM IST Ramapuram" class="srm-inst-logo">
+          <span>SRM INSTITUTE OF SCIENCE &amp; TECHNOLOGY • RAMAPURAM</span>
+        </div>
+        <div class="inst-strip-right">
+          <span>DEPARTMENT OF ELECTRONICS &amp; COMMUNICATION ENGINEERING</span>
+          <span>•</span>
+          <span style="color: var(--color-accent);">OFFICIAL STUDENT ORGANIZATION PORTAL</span>
+        </div>
+      </div>
+
+      <div class="container">
+        <div class="navbar-inner">
+          <div class="nav-brand-group">
+            <a href="index.html" class="nav-back-entry-btn" title="Return to Portal Gateway">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+            </a>
+            <a href="home.html" style="display: flex; align-items: center; gap: 0.75rem;">
+              <img src="assets/images/club_logo.png" alt="E&amp;R Club Logo" class="club-logo-img">
+              <div class="club-logo-text">
+                <div class="club-logo-title">EMBEDDED &amp; ROBOTICS</div>
+                <div class="club-logo-subtitle">SRM IST • RAMAPURAM CAMPUS</div>
+              </div>
+            </a>
+          </div>
+
+          <nav class="nav-links-desktop">
+            <a href="home.html" class="nav-link-btn">Home</a>
+            <a href="vision-mission.html" class="nav-link-btn active">Vision &amp; Mission</a>
+            <a href="roadmap.html" class="nav-link-btn">Road Map</a>
+
+            <div id="navbar-auth-actions" class="nav-actions-group">
+              <button onclick="openUserAuthModal('login')" class="btn btn-secondary btn-sm">Login</button>
+              <button onclick="openUserAuthModal('signup')" class="btn btn-primary btn-sm">Sign Up</button>
+            </div>
+          </nav>
+
+          <button id="mobile-nav-toggle" class="mobile-nav-toggle">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Nav Drawer -->
+      <div id="mobile-nav-drawer" class="mobile-nav-drawer">
+        <a href="home.html" class="nav-link-btn">Home</a>
+        <a href="vision-mission.html" class="nav-link-btn active">Vision &amp; Mission</a>
+        <a href="roadmap.html" class="nav-link-btn">Road Map</a>
+        <div id="mobile-auth-actions" style="border-top: 1px solid var(--color-border-subtle); padding-top: 1rem;">
+          <button onclick="openUserAuthModal('login')" class="btn btn-secondary" style="width: 100%; margin-bottom: 0.5rem;">Login</button>
+          <button onclick="openUserAuthModal('signup')" class="btn btn-primary" style="width: 100%;">Sign Up</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 2. Main Content -->
+    <main class="container" style="padding-top: 2.5rem; padding-bottom: 3.5rem;">
+      
+      <!-- Institutional Charter Header -->
+      <div class="section-header" style="max-width: 800px; margin: 0 auto 3rem;">
+        <span class="badge badge-light">OFFICIAL CHARTER • SCOPE &amp; DIRECTIVES</span>
+        <h1 class="section-title">VISION &amp; MISSION <br /><span style="color: var(--color-primary-hover);">CHARTER</span></h1>
+        <p style="font-size: 1rem; color: var(--color-text-muted); margin-top: 0.5rem;">
+          Transforming engineering curiosity into practical embedded systems and robotic innovations.
+        </p>
+        <div style="margin-top: 1rem;">
+          <span id="vm-motto-badge" class="badge badge-dark" style="padding: 0.5rem 1.25rem; font-size: 0.75rem;">INNOVATE • DESIGN • AUTOMATE</span>
+        </div>
+      </div>
+
+      <!-- Vision & Purpose Columns -->
+      <div style="display: grid; grid-template-columns: 1fr; gap: 2rem; margin-bottom: 3rem;" class="md-grid-2">
+        <div class="card-panel-dark">
+          <div style="display: flex; align-items: center; gap: 0.5rem; color: var(--color-accent); font-size: 0.7rem; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+            <span>01 / OUR VISION</span>
+          </div>
+          <h2 style="font-size: 1.75rem; font-weight: 900; text-transform: uppercase; color: #FFFFFF; margin: 0.75rem 0;">Empowering Engineering Excellence</h2>
+          <p id="vm-vision-text" style="font-size: 1rem; line-height: 1.6; font-style: italic; border-left: 4px solid var(--color-accent); padding-left: 1rem; color: var(--color-text-light);">
+            "To build a strong student community that transforms engineering knowledge into innovative embedded and robotic solutions for real-world challenges."
+          </p>
+        </div>
+
+        <div class="card-panel">
+          <div style="display: flex; align-items: center; gap: 0.5rem; color: var(--color-accent-dark); font-size: 0.7rem; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="22" y1="15"/></svg>
+            <span>02 / CORE PURPOSE</span>
+          </div>
+          <h2 style="font-size: 1.75rem; font-weight: 900; text-transform: uppercase; color: var(--color-text-main); margin: 0.75rem 0;">Bridging Theory &amp; Industry Hardware</h2>
+          <p id="vm-purpose-text" style="font-size: 1rem; line-height: 1.6; color: var(--color-text-muted);">
+            To bridge the gap between theoretical classroom learning and real-world industrial hardware applications by providing hands-on project experience, peer mentoring, and competitive hackathon exposure.
+          </p>
+        </div>
+      </div>
+
+      <!-- Mission Directives -->
+      <div class="card-panel" style="margin-bottom: 3rem;">
+        <div style="border-bottom: 1px solid var(--color-border-subtle); padding-bottom: 1rem; margin-bottom: 1.5rem;">
+          <span class="badge badge-light">03 / STRATEGIC DIRECTIVES</span>
+          <h2 style="font-size: 1.75rem; font-weight: 900; text-transform: uppercase; margin-top: 0.5rem;">MISSION ESSAYS</h2>
+        </div>
+
+        <div id="vm-mission-grid" style="display: grid; grid-template-columns: 1fr; gap: 1.25rem;" class="md-grid-3">
+          <!-- Populated from storage -->
+        </div>
+      </div>
+
+      <!-- Objectives -->
+      <div style="display: grid; grid-template-columns: 1fr; gap: 2rem; align-items: center; margin-bottom: 3rem;" class="md-grid-12">
+        <div style="display: flex; flex-direction: column; gap: 1rem;" class="col-5">
+          <span class="badge badge-light">OPERATIONAL DIRECTIVES</span>
+          <h2 style="font-size: 1.75rem; font-weight: 900; text-transform: uppercase;">
+            What Drives Our Weekly Operations
+          </h2>
+          <p style="font-size: 0.9rem; color: var(--color-text-muted); line-height: 1.6;">
+            The Embedded &amp; Robotics Club structures its weekly Wednesday club hours around practical micro-learning, peer collaboration, and competition preparedness.
+          </p>
+        </div>
+
+        <div id="vm-objectives-container" class="card-panel-dark col-7" style="display: flex; flex-direction: column; gap: 1rem;">
+          <!-- Populated from storage -->
+        </div>
+      </div>
+
+      <!-- Learn & Benefits -->
+      <div style="display: grid; grid-template-columns: 1fr; gap: 2rem; margin-bottom: 3rem;" class="md-grid-2">
+        <div class="card-panel">
+          <div style="display: flex; align-items: center; gap: 0.75rem; border-bottom: 1px solid var(--color-border-subtle); padding-bottom: 1rem; margin-bottom: 1.25rem;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-accent"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></svg>
+            <h3 style="font-size: 1.25rem; font-weight: 900; text-transform: uppercase;">WHAT STUDENTS LEARN</h3>
+          </div>
+          <ul id="vm-learn-list" style="list-style: none; display: flex; flex-direction: column; gap: 0.75rem;">
+            <!-- Populated from storage -->
+          </ul>
+        </div>
+
+        <div class="card-panel">
+          <div style="display: flex; align-items: center; gap: 0.75rem; border-bottom: 1px solid var(--color-border-subtle); padding-bottom: 1rem; margin-bottom: 1.25rem;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-accent"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>
+            <h3 style="font-size: 1.25rem; font-weight: 900; text-transform: uppercase;">MEMBER BENEFITS</h3>
+          </div>
+          <ul id="vm-benefits-list" style="list-style: none; display: flex; flex-direction: column; gap: 0.75rem;">
+            <!-- Populated from storage -->
+          </ul>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- 3. Footer -->
+    <footer class="footer">
+      <div class="container">
+        <div class="footer-top">
+          <div style="display: flex; align-items: center; gap: 1rem;">
+            <img src="assets/images/srm_ramapuram_logo.png" alt="SRM IST Ramapuram" class="srm-inst-logo-lg">
+            <div>
+              <div style="display: flex; align-items: center; gap: 0.5rem; color: var(--color-accent-dark); font-size: 0.7rem; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase;">
+                <span>SRM IST RAMAPURAM CAMPUS</span>
+              </div>
+              <h3 style="font-size: 1.25rem; font-weight: 900; text-transform: uppercase; margin-top: 0.25rem;">
+                DEPARTMENT OF ELECTRONICS &amp; COMMUNICATION ENGINEERING
+              </h3>
+            </div>
+          </div>
+          <div class="club-logo">
+            <img src="assets/images/club_logo.png" alt="Embedded &amp; Robotics Club" class="club-logo-img">
+            <div class="club-logo-text">
+              <div class="club-logo-title">EMBEDDED &amp; ROBOTICS</div>
+              <div class="club-logo-subtitle">SRM IST • RAMAPURAM CAMPUS</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <div>&copy; 2026 EMBEDDED &amp; ROBOTICS CLUB, SRM IST RAMAPURAM. ALL RIGHTS RESERVED.</div>
+          <div style="display: flex; align-items: center; gap: 1rem;">
+            <span>DEPARTMENT OF ECE</span>
+            <span>•</span>
+            <button onclick="openAuthorityAuthModal()" style="color: var(--color-accent-dark); font-weight: 900; background: none; border: none; cursor: pointer;">
+              AUTHORITY GOVERNANCE ACCESS
+            </button>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Modals & Containers -->
+    <div id="auth-modal-overlay" class="modal-overlay"></div>
+    <div id="confirm-modal-overlay" class="modal-overlay"></div>
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Scripts -->
+    <script src="js/data.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/main.js"></script>
+    <script>
+      document.addEventListener('DOMContentLoaded', () => {
+        const vm = StorageService.getVisionMission();
+
+        if (vm.motto) document.getElementById('vm-motto-badge').innerText = vm.motto;
+        if (vm.vision) document.getElementById('vm-vision-text').innerText = `"${vm.vision}"`;
+        if (vm.purpose) document.getElementById('vm-purpose-text').innerText = vm.purpose;
+
+        // Mission
+        const missionGrid = document.getElementById('vm-mission-grid');
+        if (missionGrid && vm.mission) {
+          missionGrid.innerHTML = vm.mission.map((item, idx) => `
+            <div style="padding: 1.25rem; border: 1px solid var(--color-border-light); background-color: rgba(239, 246, 255, 0.6); border-radius: var(--radius-md); display: flex; align-items: flex-start; gap: 1rem;">
+              <div style="width: 1.75rem; height: 1.75rem; background-color: var(--color-primary); color: #FFFFFF; font-weight: 900; font-size: 0.75rem; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); flex-shrink: 0;">
+                0${idx + 1}
+              </div>
+              <p style="font-size: 0.85rem; font-weight: 600; line-height: 1.5; color: var(--color-text-main);">
+                ${item}
+              </p>
+            </div>
+          `).join('');
+        }
+
+        // Objectives
+        const objContainer = document.getElementById('vm-objectives-container');
+        if (objContainer && vm.objectives) {
+          objContainer.innerHTML = vm.objectives.map(obj => `
+            <div style="display: flex; align-items: flex-start; gap: 0.75rem; border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 0.75rem;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-sky" style="flex-shrink: 0; margin-top: 0.15rem;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+              <p style="font-size: 0.85rem; color: var(--color-text-light); font-weight: 600; line-height: 1.5;">${obj}</p>
+            </div>
+          `).join('');
+        }
+
+        // What students learn
+        const learnList = document.getElementById('vm-learn-list');
+        if (learnList && vm.whatStudentsLearn) {
+          learnList.innerHTML = vm.whatStudentsLearn.map(item => `
+            <li style="display: flex; align-items: center; gap: 0.75rem; font-size: 0.85rem; font-weight: 600; color: var(--color-text-main);">
+              <span style="width: 6px; height: 6px; border-radius: 50%; background-color: var(--color-primary-hover); flex-shrink: 0;"></span>
+              <span>${item}</span>
+            </li>
+          `).join('');
+        }
+
+        // Benefits
+        const benefitsList = document.getElementById('vm-benefits-list');
+        if (benefitsList && vm.benefits) {
+          benefitsList.innerHTML = vm.benefits.map(item => `
+            <li style="display: flex; align-items: center; gap: 0.75rem; font-size: 0.85rem; font-weight: 600; color: var(--color-text-main);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-accent" style="flex-shrink: 0;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+              <span>${item}</span>
+            </li>
+          `).join('');
+        }
+      });
+    </script>
+  </body>
+</html>

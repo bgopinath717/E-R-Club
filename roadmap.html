@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+    <title>Road Map &amp; Activities — Embedded &amp; Robotics Club | SRM IST Ramapuram</title>
+    <meta name="description" content="Chronological schedule of workshops, webinars, ideathons, and robotics competitions by the Embedded &amp; Robotics Club, SRM IST Ramapuram." />
+    
+    <!-- Favicon / Chrome & Mobile Icon -->
+    <link rel="icon" type="image/png" href="assets/images/club_logo.png" />
+    <link rel="shortcut icon" type="image/png" href="assets/images/club_logo.png" />
+    <link rel="apple-touch-icon" href="assets/images/club_logo.png" />
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Vanilla CSS Stylesheet -->
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+
+    <!-- 1. Header & Navigation -->
+    <header class="navbar">
+      <div class="inst-strip">
+        <div class="inst-strip-left">
+          <img src="assets/images/srm_ramapuram_logo.png" alt="SRM IST Ramapuram" class="srm-inst-logo">
+          <span>SRM INSTITUTE OF SCIENCE &amp; TECHNOLOGY • RAMAPURAM</span>
+        </div>
+        <div class="inst-strip-right">
+          <span>DEPARTMENT OF ELECTRONICS &amp; COMMUNICATION ENGINEERING</span>
+          <span>•</span>
+          <span style="color: var(--color-accent);">OFFICIAL STUDENT ORGANIZATION PORTAL</span>
+        </div>
+      </div>
+
+      <div class="container">
+        <div class="navbar-inner">
+          <div class="nav-brand-group">
+            <a href="index.html" class="nav-back-entry-btn" title="Return to Portal Gateway">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+            </a>
+            <a href="home.html" style="display: flex; align-items: center; gap: 0.75rem;">
+              <img src="assets/images/club_logo.png" alt="E&amp;R Club Logo" class="club-logo-img">
+              <div class="club-logo-text">
+                <div class="club-logo-title">EMBEDDED &amp; ROBOTICS</div>
+                <div class="club-logo-subtitle">SRM IST • RAMAPURAM CAMPUS</div>
+              </div>
+            </a>
+          </div>
+
+          <nav class="nav-links-desktop">
+            <a href="home.html" class="nav-link-btn">Home</a>
+            <a href="vision-mission.html" class="nav-link-btn">Vision &amp; Mission</a>
+            <a href="roadmap.html" class="nav-link-btn active">Road Map</a>
+
+            <div id="navbar-auth-actions" class="nav-actions-group">
+              <button onclick="openUserAuthModal('login')" class="btn btn-secondary btn-sm">Login</button>
+              <button onclick="openUserAuthModal('signup')" class="btn btn-primary btn-sm">Sign Up</button>
+            </div>
+          </nav>
+
+          <button id="mobile-nav-toggle" class="mobile-nav-toggle">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Nav Drawer -->
+      <div id="mobile-nav-drawer" class="mobile-nav-drawer">
+        <a href="home.html" class="nav-link-btn">Home</a>
+        <a href="vision-mission.html" class="nav-link-btn">Vision &amp; Mission</a>
+        <a href="roadmap.html" class="nav-link-btn active">Road Map</a>
+        <div id="mobile-auth-actions" style="border-top: 1px solid var(--color-border-subtle); padding-top: 1rem;">
+          <button onclick="openUserAuthModal('login')" class="btn btn-secondary" style="width: 100%; margin-bottom: 0.5rem;">Login</button>
+          <button onclick="openUserAuthModal('signup')" class="btn btn-primary" style="width: 100%;">Sign Up</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 2. Main Content -->
+    <main class="container" style="padding-top: 2.5rem; padding-bottom: 3.5rem;">
+      
+      <!-- Section Header -->
+      <div class="section-header" style="max-width: 800px; margin: 0 auto 2.5rem;">
+        <span class="badge badge-light">CHRONOLOGICAL CALENDAR &amp; ROAD MAP</span>
+        <h1 class="section-title">ROAD MAP &amp; ACTIVITIES</h1>
+        <p style="font-size: 1rem; color: var(--color-text-muted); margin-top: 0.5rem;">
+          Session activities presented chronologically order-wise by date. Click any session to inspect details, problem statements, and reports.
+        </p>
+      </div>
+
+      <!-- Weekly Schedule Banner -->
+      <div class="card-panel-dark" style="display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 3rem;" class="md-flex-row">
+        <div style="display: flex; align-items: center; gap: 1rem;">
+          <div style="width: 2.5rem; height: 2.5rem; border: 1px solid var(--color-accent); background-color: rgba(56, 189, 248, 0.15); color: var(--color-accent); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+          </div>
+          <p id="roadmap-schedule-note" style="font-size: 0.9rem; color: var(--color-text-light); line-height: 1.5;">
+            The E&amp;R Club conducts its technical activities every Wednesday during official club hours. Upcoming activity schedules are released every Sunday.
+          </p>
+        </div>
+        <div id="roadmap-schedule-badge" class="badge badge-upcoming" style="padding: 0.5rem 1rem; flex-shrink: 0;">
+          Activity: Wednesday • Release: Sunday
+        </div>
+      </div>
+
+      <!-- Timeline Track -->
+      <div id="roadmap-timeline-track" class="timeline-track">
+        <!-- Populated dynamically from storage -->
+      </div>
+
+    </main>
+
+    <!-- 3. Footer -->
+    <footer class="footer">
+      <div class="container">
+        <div class="footer-top">
+          <div style="display: flex; align-items: center; gap: 1rem;">
+            <img src="assets/images/srm_ramapuram_logo.png" alt="SRM IST Ramapuram" class="srm-inst-logo-lg">
+            <div>
+              <div style="display: flex; align-items: center; gap: 0.5rem; color: var(--color-accent-dark); font-size: 0.7rem; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase;">
+                <span>SRM IST RAMAPURAM CAMPUS</span>
+              </div>
+              <h3 style="font-size: 1.25rem; font-weight: 900; text-transform: uppercase; margin-top: 0.25rem;">
+                DEPARTMENT OF ELECTRONICS &amp; COMMUNICATION ENGINEERING
+              </h3>
+            </div>
+          </div>
+          <div class="club-logo">
+            <img src="assets/images/club_logo.png" alt="Embedded &amp; Robotics Club" class="club-logo-img">
+            <div class="club-logo-text">
+              <div class="club-logo-title">EMBEDDED &amp; ROBOTICS</div>
+              <div class="club-logo-subtitle">SRM IST • RAMAPURAM CAMPUS</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <div>&copy; 2026 EMBEDDED &amp; ROBOTICS CLUB, SRM IST RAMAPURAM. ALL RIGHTS RESERVED.</div>
+          <div style="display: flex; align-items: center; gap: 1rem;">
+            <span>DEPARTMENT OF ECE</span>
+            <span>•</span>
+            <button onclick="openAuthorityAuthModal()" style="color: var(--color-accent-dark); font-weight: 900; background: none; border: none; cursor: pointer;">
+              AUTHORITY GOVERNANCE ACCESS
+            </button>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Modals & Containers -->
+    <div id="generic-modal-overlay" class="modal-overlay"></div>
+    <div id="auth-modal-overlay" class="modal-overlay"></div>
+    <div id="confirm-modal-overlay" class="modal-overlay"></div>
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Scripts -->
+    <script src="js/data.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/main.js"></script>
+    <script>
+      document.addEventListener('DOMContentLoaded', () => {
+        const events = StorageService.getEvents();
+        const settings = StorageService.getSettings();
+
+        // Update schedule note
+        const noteEl = document.getElementById('roadmap-schedule-note');
+        const badgeEl = document.getElementById('roadmap-schedule-badge');
+        if (noteEl && settings.weeklyScheduleNote) noteEl.innerText = settings.weeklyScheduleNote;
+        if (badgeEl) badgeEl.innerText = `Activity: ${settings.activityDay} • Release: ${settings.releaseDay}`;
+
+        // Helper date sorting
+        const parseEventDate = (evt) => {
+          if (!evt.date) return 0;
+          const parsed = Date.parse(evt.date);
+          if (!isNaN(parsed)) return parsed;
+          const parts = evt.date.trim().split(' ');
+          if (parts.length >= 3) {
+            const day = parseInt(parts[0], 10);
+            const months = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+            const mIdx = months.findIndex(m => m.startsWith(parts[1].toLowerCase()));
+            const year = parseInt(parts[2], 10);
+            if (mIdx !== -1 && !isNaN(day) && !isNaN(year)) return new Date(year, mIdx, day).getTime();
+          }
+          return 0;
+        };
+
+        const sortedEvents = [...events].sort((a, b) => parseEventDate(a) - parseEventDate(b));
+        const track = document.getElementById('roadmap-timeline-track');
+
+        if (track) {
+          track.innerHTML = sortedEvents.map((evt, idx) => {
+            const isCompleted = evt.status === 'COMPLETED';
+            const isUpcoming = evt.status === 'UPCOMING';
+            const isLocked = evt.status === 'LOCKED';
+
+            return `
+              <div class="timeline-item">
+                <span class="timeline-node-icon ${isCompleted ? 'timeline-node-completed' : isUpcoming ? 'timeline-node-upcoming' : 'timeline-node-locked'}">
+                  ${isCompleted ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-sky"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>' : isUpcoming ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>' : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'}
+                </span>
+
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">
+                  <span class="badge badge-light">
+                    SESSION ${String(idx + 1).padStart(2, '0')} • ${evt.date}
+                  </span>
+
+                  ${isCompleted ? '<span class="badge badge-success">COMPLETED</span>' : ''}
+                  ${isUpcoming ? '<span class="badge badge-upcoming">UPCOMING SESSION</span>' : ''}
+                  ${isLocked ? '<span class="badge badge-locked">LOCKED</span>' : ''}
+                </div>
+
+                <!-- Event Card -->
+                <div onclick="${!isLocked ? `openEventDetails('${evt.id}')` : ''}" class="event-card ${isUpcoming ? 'is-upcoming' : ''} ${isLocked ? 'is-locked' : ''}">
+                  <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; border-bottom: 1px solid #F1F5F9; padding-bottom: 0.75rem; margin-bottom: 0.75rem;">
+                    <span class="badge badge-light">${evt.type}</span>
+                    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; font-size: 0.75rem; font-weight: 600; color: var(--color-text-dim);">
+                      <span style="display: flex; align-items: center; gap: 0.25rem;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-accent"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                        ${evt.time}
+                      </span>
+                      <span style="display: flex; align-items: center; gap: 0.25rem;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-accent"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
+                        ${evt.venue}
+                      </span>
+                    </div>
+                  </div>
+
+                  <h3 style="font-size: 1.35rem; font-weight: 900; text-transform: uppercase; margin-bottom: 0.5rem;">${evt.name}</h3>
+                  <p style="font-size: 0.85rem; color: var(--color-text-muted); line-height: 1.5; margin-bottom: 0.75rem;">${evt.description}</p>
+
+                  ${isLocked ? `
+                    <div style="padding: 0.75rem; background-color: #F1F5F9; border-radius: var(--radius-sm); font-size: 0.75rem; font-weight: 700; color: var(--color-text-dim); display: flex; align-items: center; gap: 0.5rem;">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                      <span>Scheduled to unlock on ${evt.unlockDate || 'official club release day'}.</span>
+                    </div>
+                  ` : `
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 0.5rem; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: var(--color-primary-hover);">
+                      <span>Click to view session details &amp; problem statement</span>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                    </div>
+                  `}
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      });
+
+      function openEventDetails(eventId) {
+        const event = StorageService.getEventById(eventId);
+        if (!event) return;
+
+        const overlay = document.getElementById('generic-modal-overlay');
+        if (!overlay) return;
+
+        overlay.innerHTML = `
+          <div class="modal-box modal-box-lg">
+            <div class="modal-header">
+              <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <span class="badge badge-light">${event.type}</span>
+                <h3 style="font-size: 1.25rem; font-weight: 900; text-transform: uppercase;">${event.name}</h3>
+              </div>
+              <button onclick="closeGenericModal()" class="btn btn-secondary btn-sm" style="padding: 0.25rem;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              </button>
+            </div>
+
+            <div class="modal-body" style="display: flex; flex-direction: column; gap: 1.25rem;">
+              <div style="display: flex; flex-wrap: wrap; gap: 1rem; font-size: 0.8rem; font-weight: 700; background-color: var(--color-light-bg); padding: 1rem; border-radius: var(--radius-md); border: 1px solid var(--color-border-light);">
+                <span>Date: ${event.date}</span>
+                <span>•</span>
+                <span>Time: ${event.time}</span>
+                <span>•</span>
+                <span>Venue: ${event.venue}</span>
+              </div>
+
+              <div>
+                <h4 style="font-size: 0.72rem; font-weight: 900; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-primary); margin-bottom: 0.35rem;">Session Overview</h4>
+                <p style="font-size: 0.9rem; color: var(--color-text-muted); line-height: 1.6;">${event.description}</p>
+              </div>
+
+              ${event.problemStatement ? `
+                <div style="background-color: #FEF3C7; border: 1px solid #FCD34D; border-radius: var(--radius-md); padding: 1rem;">
+                  <h4 style="font-size: 0.72rem; font-weight: 900; letter-spacing: 0.15em; text-transform: uppercase; color: #92400E; margin-bottom: 0.25rem;">Problem Statement Challenge</h4>
+                  <p style="font-size: 0.9rem; font-weight: 700; color: #78350F;">"${event.problemStatement}"</p>
+                </div>
+              ` : ''}
+
+              ${event.objectives && event.objectives.length > 0 ? `
+                <div>
+                  <h4 style="font-size: 0.72rem; font-weight: 900; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-primary); margin-bottom: 0.5rem;">Core Objectives</h4>
+                  <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.5rem;">
+                    ${event.objectives.map(o => `
+                      <li style="display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.85rem; color: var(--color-text-main);">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-accent" style="flex-shrink: 0; margin-top: 0.15rem;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+                        <span>${o}</span>
+                      </li>
+                    `).join('')}
+                  </ul>
+                </div>
+              ` : ''}
+
+              ${event.photos && event.photos.length > 0 ? `
+                <div>
+                  <h4 style="font-size: 0.72rem; font-weight: 900; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-primary); margin-bottom: 0.5rem;">Event Photographs</h4>
+                  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+                    ${event.photos.map(p => `<img src="${p}" alt="${event.name}" style="width: 100%; height: 10rem; object-fit: cover; border-radius: var(--radius-md);">`).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="modal-footer">
+              ${event.registrationLink ? `
+                <a href="${event.registrationLink}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+                  <span>Register for Session</span>
+                </a>
+              ` : ''}
+              <button onclick="closeGenericModal()" class="btn btn-secondary">Close</button>
+            </div>
+          </div>
+        `;
+
+        overlay.classList.add('active');
+      }
+
+      function closeGenericModal() {
+        const overlay = document.getElementById('generic-modal-overlay');
+        if (overlay) overlay.classList.remove('active');
+      }
+    </script>
+  </body>
+</html>

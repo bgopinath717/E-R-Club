@@ -1,0 +1,14 @@
+{
+  "name": "embedded-and-robotics-club",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "echo 'Static HTML, CSS, JS frontend ready for deployment'",
+    "preview": "node server.js"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

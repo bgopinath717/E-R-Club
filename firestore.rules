@@ -1,0 +1,72 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAuthority() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'authority';
+    }
+
+    // Public Club Content (Leadership, Teams, Events, Vision, Gallery)
+    match /leadership/{docId} {
+      allow read: if true;
+      allow write: if isAuthority();
+    }
+
+    match /teams/{docId} {
+      allow read: if true;
+      allow write: if isAuthority();
+    }
+
+    match /teamMembers/{docId} {
+      allow read: if true;
+      allow write: if isAuthority();
+    }
+
+    match /events/{docId} {
+      allow read: if true;
+      allow write: if isAuthority();
+    }
+
+    match /clubContent/{docId} {
+      allow read: if true;
+      allow write: if isAuthority();
+    }
+
+    match /media/{docId} {
+      allow read: if true;
+      allow write: if isAuthority();
+    }
+
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isAuthority();
+    }
+
+    // User Profiles
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isOwner(userId);
+      allow update: if isOwner(userId) || isAuthority();
+      allow delete: if isAuthority();
+    }
+
+    // Audit Logs (Authority only)
+    match /auditLogs/{logId} {
+      allow read: if isAuthority();
+      allow create: if isAuthority();
+      allow update, delete: if false; // Audit logs are immutable
+    }
+
+  }
+}

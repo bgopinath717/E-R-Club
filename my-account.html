@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+    <title>My Account — Embedded &amp; Robotics Club | SRM IST Ramapuram</title>
+    <meta name="description" content="Verified Member Portal and Announcement Center for the Embedded &amp; Robotics Club, SRM IST Ramapuram." />
+    
+    <!-- Favicon / Chrome & Mobile Icon -->
+    <link rel="icon" type="image/png" href="assets/images/club_logo.png" />
+    <link rel="shortcut icon" type="image/png" href="assets/images/club_logo.png" />
+    <link rel="apple-touch-icon" href="assets/images/club_logo.png" />
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Vanilla CSS Stylesheet -->
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+
+    <!-- 1. Header & Navigation -->
+    <header class="navbar">
+      <div class="inst-strip">
+        <div class="inst-strip-left">
+          <img src="assets/images/srm_ramapuram_logo.png" alt="SRM IST Ramapuram" class="srm-inst-logo">
+          <span>SRM INSTITUTE OF SCIENCE &amp; TECHNOLOGY • RAMAPURAM</span>
+        </div>
+        <div class="inst-strip-right">
+          <span>DEPARTMENT OF ELECTRONICS &amp; COMMUNICATION ENGINEERING</span>
+          <span>•</span>
+          <span style="color: var(--color-accent);">OFFICIAL STUDENT ORGANIZATION PORTAL</span>
+        </div>
+      </div>
+
+      <div class="container">
+        <div class="navbar-inner">
+          <div class="nav-brand-group">
+            <a href="home.html" class="nav-back-entry-btn" title="Return to Home">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+            </a>
+            <a href="home.html" style="display: flex; align-items: center; gap: 0.75rem;">
+              <img src="assets/images/club_logo.png" alt="E&amp;R Club Logo" class="club-logo-img">
+              <div class="club-logo-text">
+                <div class="club-logo-title">EMBEDDED &amp; ROBOTICS</div>
+                <div class="club-logo-subtitle">SRM IST • RAMAPURAM CAMPUS</div>
+              </div>
+            </a>
+          </div>
+
+          <nav class="nav-links-desktop">
+            <a href="home.html" class="nav-link-btn">Home</a>
+            <a href="vision-mission.html" class="nav-link-btn">Vision &amp; Mission</a>
+            <a href="roadmap.html" class="nav-link-btn">Road Map</a>
+
+            <div id="navbar-auth-actions" class="nav-actions-group">
+              <!-- Handled by main.js -->
+            </div>
+          </nav>
+
+          <button id="mobile-nav-toggle" class="mobile-nav-toggle">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Nav Drawer -->
+      <div id="mobile-nav-drawer" class="mobile-nav-drawer">
+        <a href="home.html" class="nav-link-btn">Home</a>
+        <a href="vision-mission.html" class="nav-link-btn">Vision &amp; Mission</a>
+        <a href="roadmap.html" class="nav-link-btn">Road Map</a>
+        <div id="mobile-auth-actions" style="border-top: 1px solid var(--color-border-subtle); padding-top: 1rem;">
+          <!-- Handled by main.js -->
+        </div>
+      </div>
+    </header>
+
+    <!-- 2. Main Content -->
+    <main class="container-narrow" style="padding-top: 2.5rem; padding-bottom: 3.5rem;">
+      
+      <!-- Welcome Banner -->
+      <div class="card-panel-dark" style="margin-bottom: 2.5rem;">
+        <span class="badge badge-upcoming">VERIFIED MEMBER RECORD</span>
+        <h1 style="font-size: 2.25rem; font-weight: 900; text-transform: uppercase; color: #FFFFFF; margin: 0.75rem 0;">
+          WELCOME TO THE E&amp;R CLUB
+        </h1>
+        <p style="font-size: 1rem; color: var(--color-text-light); line-height: 1.6; margin-bottom: 1rem;">
+          Stay connected with the Embedded &amp; Robotics Organization for weekly activities, workshops, webinars, projects and announcements.
+        </p>
+        <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-accent);">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+          <span>Email Verified • ECE Dept, SRM IST Ramapuram</span>
+        </div>
+      </div>
+
+      <!-- Broadcast Channels -->
+      <div style="margin-bottom: 2.5rem;">
+        <h2 style="font-size: 1.25rem; font-weight: 900; text-transform: uppercase; border-bottom: 1px solid var(--color-border-subtle); padding-bottom: 0.75rem; margin-bottom: 1.25rem;">
+          OFFICIAL BROADCAST CHANNELS
+        </h2>
+
+        <div style="display: grid; grid-template-columns: 1fr; gap: 1.5rem;" class="md-grid-2">
+          <!-- Instagram -->
+          <a id="member-insta-link" href="https://www.instagram.com/embeded_and_robotics_club/" target="_blank" rel="noopener noreferrer" class="card-panel" style="display: flex; align-items: center; justify-content: space-between; gap: 1rem;">
+            <div style="display: flex; align-items: center; gap: 1rem;">
+              <div style="width: 3rem; height: 3rem; background-color: var(--color-light-bg); color: var(--color-accent-dark); border: 1px solid var(--color-border-light); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
+              </div>
+              <div>
+                <h3 style="font-size: 1rem; font-weight: 900;">Official Instagram Community</h3>
+                <p style="font-size: 0.72rem; font-weight: 800; color: var(--color-primary-hover); text-transform: uppercase; letter-spacing: 0.15em;">@embeded_and_robotics_club</p>
+                <p style="font-size: 0.75rem; color: var(--color-text-dim); margin-top: 0.25rem;">Event photos, poster releases, and stories</p>
+              </div>
+            </div>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-accent"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
+          </a>
+
+          <!-- WhatsApp -->
+          <a id="member-wa-link" href="https://chat.whatsapp.com/BdAXC6cTRpx8wJKeJfcMcb" target="_blank" rel="noopener noreferrer" class="card-panel" style="display: flex; align-items: center; justify-content: space-between; gap: 1rem;">
+            <div style="display: flex; align-items: center; gap: 1rem;">
+              <div style="width: 3rem; height: 3rem; background-color: var(--color-light-bg); color: var(--color-accent-dark); border: 1px solid var(--color-border-light); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+              </div>
+              <div>
+                <h3 style="font-size: 1rem; font-weight: 900;">WhatsApp Announcement Group</h3>
+                <p style="font-size: 0.72rem; font-weight: 800; color: var(--color-primary-hover); text-transform: uppercase; letter-spacing: 0.15em;">Official Member Channel</p>
+                <p style="font-size: 0.75rem; color: var(--color-text-dim); margin-top: 0.25rem;">Weekly session links &amp; component lists</p>
+              </div>
+            </div>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-accent"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
+          </a>
+        </div>
+      </div>
+
+      <!-- Member Profile Details Card -->
+      <div class="card-panel" style="margin-bottom: 2.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--color-border-subtle); padding-bottom: 1rem; margin-bottom: 1.25rem;">
+          <h3 style="font-size: 1.25rem; font-weight: 900; text-transform: uppercase;">MEMBER PROFILE RECORD</h3>
+          <span id="member-profile-dept-badge" class="badge badge-light">ECE • Student</span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr; gap: 1.25rem;" class="md-grid-2">
+          <div>
+            <span style="font-size: 0.65rem; font-weight: 800; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-text-dim); display: block;">Full Name</span>
+            <p id="member-profile-name" style="font-size: 1.1rem; font-weight: 900;">Loading...</p>
+          </div>
+          <div>
+            <span style="font-size: 0.65rem; font-weight: 800; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-text-dim); display: block;">Register Number</span>
+            <p id="member-profile-reg" style="font-family: var(--font-mono); font-weight: 700;">N/A</p>
+          </div>
+          <div>
+            <span style="font-size: 0.65rem; font-weight: 800; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-text-dim); display: block;">Registered Email</span>
+            <p id="member-profile-email" style="font-weight: 600;">student@srmist.edu.in</p>
+          </div>
+          <div>
+            <span style="font-size: 0.65rem; font-weight: 800; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-text-dim); display: block;">Assigned Division</span>
+            <p id="member-profile-team" style="font-weight: 800; color: var(--color-primary-hover);">General Member (Unassigned)</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Action Navigation Links -->
+      <div style="display: grid; grid-template-columns: 1fr; gap: 1.5rem;" class="md-grid-2">
+        <a href="roadmap.html" class="btn btn-primary" style="padding: 1.25rem; justify-content: space-between;">
+          <div style="text-align: left;">
+            <span style="font-size: 0.65rem; color: var(--color-text-light); display: block;">Explore Schedule</span>
+            <span style="font-size: 1rem; font-weight: 900;">View Event Roadmap</span>
+          </div>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </a>
+
+        <a href="vision-mission.html" class="btn btn-secondary" style="padding: 1.25rem; justify-content: space-between;">
+          <div style="text-align: left;">
+            <span style="font-size: 0.65rem; color: var(--color-primary); display: block;">Learn Scope</span>
+            <span style="font-size: 1rem; font-weight: 900; color: var(--color-primary-dark);">Vision &amp; Benefits</span>
+          </div>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </a>
+      </div>
+
+    </main>
+
+    <!-- 3. Footer -->
+    <footer class="footer">
+      <div class="container">
+        <div class="footer-top">
+          <div style="display: flex; align-items: center; gap: 1rem;">
+            <img src="assets/images/srm_ramapuram_logo.png" alt="SRM IST Ramapuram" class="srm-inst-logo-lg">
+            <div>
+              <div style="display: flex; align-items: center; gap: 0.5rem; color: var(--color-accent-dark); font-size: 0.7rem; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase;">
+                <span>SRM IST RAMAPURAM CAMPUS</span>
+              </div>
+              <h3 style="font-size: 1.25rem; font-weight: 900; text-transform: uppercase; margin-top: 0.25rem;">
+                DEPARTMENT OF ELECTRONICS &amp; COMMUNICATION ENGINEERING
+              </h3>
+            </div>
+          </div>
+          <div class="club-logo">
+            <img src="assets/images/club_logo.png" alt="Embedded &amp; Robotics Club" class="club-logo-img">
+            <div class="club-logo-text">
+              <div class="club-logo-title">EMBEDDED &amp; ROBOTICS</div>
+              <div class="club-logo-subtitle">SRM IST • RAMAPURAM CAMPUS</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <div>&copy; 2026 EMBEDDED &amp; ROBOTICS CLUB, SRM IST RAMAPURAM. ALL RIGHTS RESERVED.</div>
+          <div style="display: flex; align-items: center; gap: 1rem;">
+            <span>DEPARTMENT OF ECE</span>
+            <span>•</span>
+            <button onclick="openAuthorityAuthModal()" style="color: var(--color-accent-dark); font-weight: 900; background: none; border: none; cursor: pointer;">
+              AUTHORITY GOVERNANCE ACCESS
+            </button>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Modals & Containers -->
+    <div id="auth-modal-overlay" class="modal-overlay"></div>
+    <div id="confirm-modal-overlay" class="modal-overlay"></div>
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Scripts -->
+    <script src="js/data.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/main.js"></script>
+    <script>
+      document.addEventListener('DOMContentLoaded', () => {
+        const user = AuthService.getCurrentUser();
+        if (!user) {
+          showToast('Please sign in to access your member dashboard.', 'info');
+          openUserAuthModal('login');
+          return;
+        }
+
+        const profile = StorageService.getUserById(user.uid);
+        const settings = StorageService.getSettings();
+
+        document.getElementById('member-profile-name').innerText = user.fullName;
+        document.getElementById('member-profile-email').innerText = user.email;
+        if (profile) {
+          document.getElementById('member-profile-reg').innerText = profile.registerNumber || 'N/A';
+          document.getElementById('member-profile-dept-badge').innerText = `${profile.department || 'ECE'} • ${profile.year || 'Student'}`;
+          document.getElementById('member-profile-team').innerText = profile.team || 'General Member (Unassigned)';
+        }
+
+        if (settings.instagramUrl) document.getElementById('member-insta-link').href = settings.instagramUrl;
+        if (settings.whatsappUrl) document.getElementById('member-wa-link').href = settings.whatsappUrl;
+      });
+    </script>
+  </body>
+</html>

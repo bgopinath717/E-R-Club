@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+    <title>Division Details — Embedded &amp; Robotics Club | SRM IST Ramapuram</title>
+    <meta name="description" content="Explore functional divisions, leadership officers, member rosters, and technical domains in the Embedded &amp; Robotics Club." />
+    
+    <!-- Favicon / Chrome & Mobile Icon -->
+    <link rel="icon" type="image/png" href="assets/images/club_logo.png" />
+    <link rel="shortcut icon" type="image/png" href="assets/images/club_logo.png" />
+    <link rel="apple-touch-icon" href="assets/images/club_logo.png" />
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Vanilla CSS Stylesheet -->
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+
+    <!-- 1. Header & Navigation -->
+    <header class="navbar">
+      <div class="inst-strip">
+        <div class="inst-strip-left">
+          <img src="assets/images/srm_ramapuram_logo.png" alt="SRM IST Ramapuram" class="srm-inst-logo">
+          <span>SRM INSTITUTE OF SCIENCE &amp; TECHNOLOGY • RAMAPURAM</span>
+        </div>
+        <div class="inst-strip-right">
+          <span>DEPARTMENT OF ELECTRONICS &amp; COMMUNICATION ENGINEERING</span>
+          <span>•</span>
+          <span style="color: var(--color-accent);">OFFICIAL STUDENT ORGANIZATION PORTAL</span>
+        </div>
+      </div>
+
+      <div class="container">
+        <div class="navbar-inner">
+          <div class="nav-brand-group">
+            <a href="home.html" class="nav-back-entry-btn" title="Return to Home">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+            </a>
+            <a href="home.html" style="display: flex; align-items: center; gap: 0.75rem;">
+              <img src="assets/images/club_logo.png" alt="E&amp;R Club Logo" class="club-logo-img">
+              <div class="club-logo-text">
+                <div class="club-logo-title">EMBEDDED &amp; ROBOTICS</div>
+                <div class="club-logo-subtitle">SRM IST • RAMAPURAM CAMPUS</div>
+              </div>
+            </a>
+          </div>
+
+          <nav class="nav-links-desktop">
+            <a href="home.html" class="nav-link-btn">Home</a>
+            <a href="vision-mission.html" class="nav-link-btn">Vision &amp; Mission</a>
+            <a href="roadmap.html" class="nav-link-btn">Road Map</a>
+
+            <div id="navbar-auth-actions" class="nav-actions-group">
+              <button onclick="openUserAuthModal('login')" class="btn btn-secondary btn-sm">Login</button>
+              <button onclick="openUserAuthModal('signup')" class="btn btn-primary btn-sm">Sign Up</button>
+            </div>
+          </nav>
+
+          <button id="mobile-nav-toggle" class="mobile-nav-toggle">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Nav Drawer -->
+      <div id="mobile-nav-drawer" class="mobile-nav-drawer">
+        <a href="home.html" class="nav-link-btn">Home</a>
+        <a href="vision-mission.html" class="nav-link-btn">Vision &amp; Mission</a>
+        <a href="roadmap.html" class="nav-link-btn">Road Map</a>
+        <div id="mobile-auth-actions" style="border-top: 1px solid var(--color-border-subtle); padding-top: 1rem;">
+          <button onclick="openUserAuthModal('login')" class="btn btn-secondary" style="width: 100%; margin-bottom: 0.5rem;">Login</button>
+          <button onclick="openUserAuthModal('signup')" class="btn btn-primary" style="width: 100%;">Sign Up</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 2. Main Content -->
+    <main class="container" style="padding-top: 2.5rem; padding-bottom: 3.5rem;">
+      
+      <!-- Back Button & Division Overview -->
+      <div style="margin-bottom: 2rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+          <a href="home.html" class="btn btn-secondary btn-sm">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+            <span>Return to All Divisions</span>
+          </a>
+
+          <!-- Division Switcher Dropdown -->
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <label style="font-size: 0.65rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.15em; color: var(--color-text-dim);">Division:</label>
+            <select id="division-select-picker" class="form-select" style="padding: 0.4rem 0.8rem; font-size: 0.75rem; width: auto; font-weight: 700;">
+              <!-- Populated by JS -->
+            </select>
+          </div>
+        </div>
+
+        <div id="team-overview-card" class="card-panel-dark">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Division Leadership Section -->
+      <div style="margin-bottom: 3rem;">
+        <div style="margin-bottom: 1rem;">
+          <span class="badge badge-light">DIVISION LEADERSHIP</span>
+        </div>
+        <div id="team-head-container">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Division Members Roster -->
+      <div>
+        <div style="margin-bottom: 1rem;">
+          <span class="badge badge-light">ROSTER MEMBERS</span>
+        </div>
+        <div id="team-members-grid" class="roster-grid">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+    </main>
+
+    <!-- 3. Footer -->
+    <footer class="footer">
+      <div class="container">
+        <div class="footer-top">
+          <div style="display: flex; align-items: center; gap: 1rem;">
+            <img src="assets/images/srm_ramapuram_logo.png" alt="SRM IST Ramapuram" class="srm-inst-logo-lg">
+            <div>
+              <div style="display: flex; align-items: center; gap: 0.5rem; color: var(--color-accent-dark); font-size: 0.7rem; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase;">
+                <span>SRM IST RAMAPURAM CAMPUS</span>
+              </div>
+              <h3 style="font-size: 1.25rem; font-weight: 900; text-transform: uppercase; margin-top: 0.25rem;">
+                DEPARTMENT OF ELECTRONICS &amp; COMMUNICATION ENGINEERING
+              </h3>
+            </div>
+          </div>
+          <div class="club-logo">
+            <img src="assets/images/club_logo.png" alt="Embedded &amp; Robotics Club" class="club-logo-img">
+            <div class="club-logo-text">
+              <div class="club-logo-title">EMBEDDED &amp; ROBOTICS</div>
+              <div class="club-logo-subtitle">SRM IST • RAMAPURAM CAMPUS</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <div>&copy; 2026 EMBEDDED &amp; ROBOTICS CLUB, SRM IST RAMAPURAM. ALL RIGHTS RESERVED.</div>
+          <div style="display: flex; align-items: center; gap: 1rem;">
+            <span>DEPARTMENT OF ECE</span>
+            <span>•</span>
+            <button onclick="openAuthorityAuthModal()" style="color: var(--color-accent-dark); font-weight: 900; background: none; border: none; cursor: pointer;">
+              AUTHORITY GOVERNANCE ACCESS
+            </button>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Modals & Containers -->
+    <div id="auth-modal-overlay" class="modal-overlay"></div>
+    <div id="confirm-modal-overlay" class="modal-overlay"></div>
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Scripts -->
+    <script src="js/data.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/main.js"></script>
+    <script>
+      document.addEventListener('DOMContentLoaded', () => {
+        const teams = StorageService.getTeams();
+        const urlParams = new URLSearchParams(window.location.search);
+        let selectedTeamId = urlParams.get('team') || teams[0]?.id || 'team-embedded';
+
+        // Populate Division Select Picker
+        const selectPicker = document.getElementById('division-select-picker');
+        if (selectPicker) {
+          selectPicker.innerHTML = teams.map(t => `<option value="${t.id}" ${t.id === selectedTeamId ? 'selected' : ''}>${t.name}</option>`).join('');
+          selectPicker.addEventListener('change', (e) => {
+            selectedTeamId = e.target.value;
+            window.history.pushState({}, '', `team-details.html?team=${selectedTeamId}`);
+            renderTeamDetails(selectedTeamId);
+          });
+        }
+
+        renderTeamDetails(selectedTeamId);
+      });
+
+      function renderTeamDetails(teamId) {
+        const teams = StorageService.getTeams();
+        const team = teams.find(t => t.id === teamId) || teams[0];
+        if (!team) return;
+
+        const members = StorageService.getTeamMembers().filter(m => m.teamId === team.id);
+        const head = members.find(m => m.isHead || m.position.toLowerCase().includes('head') || m.position.toLowerCase().includes('lead'));
+        const regularMembers = members.filter(m => m.id !== head?.id);
+
+        // Overview Card
+        const overviewCard = document.getElementById('team-overview-card');
+        if (overviewCard) {
+          overviewCard.innerHTML = `
+            <span class="badge badge-upcoming">FUNCTIONAL DIVISION 0${team.order}</span>
+            <h1 style="font-size: 2.25rem; font-weight: 900; text-transform: uppercase; color: #FFFFFF; margin: 0.75rem 0;">${team.name}</h1>
+            <p style="font-size: 1rem; color: var(--color-text-light); line-height: 1.6; max-width: 800px; margin-bottom: 1.5rem;">${team.description}</p>
+            
+            <div style="border-top: 1px solid rgba(255, 255, 255, 0.15); padding-top: 1rem;">
+              <h4 style="font-size: 0.7rem; font-weight: 900; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-accent); margin-bottom: 0.75rem;">Core Responsibilities</h4>
+              <div style="display: grid; grid-template-columns: 1fr; gap: 0.5rem;" class="md-grid-2">
+                ${team.responsibilities.map(r => `
+                  <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: #FFFFFF; font-weight: 600;">
+                    <span style="width: 6px; height: 6px; border-radius: 50%; background-color: var(--color-accent); flex-shrink: 0;"></span>
+                    <span>${r}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }
+
+        // Head Section
+        const headContainer = document.getElementById('team-head-container');
+        if (headContainer) {
+          if (head) {
+            headContainer.innerHTML = `
+              <div class="card-panel" style="display: flex; flex-direction: column; gap: 1.5rem;" class="md-flex-row">
+                <img src="${head.photoUrl}" alt="${head.name}" style="width: 8rem; height: 8rem; border-radius: var(--radius-md); object-fit: cover; border: 2px solid var(--color-primary-hover); flex-shrink: 0;">
+                <div style="display: flex; flex-direction: column; justify-content: space-between; gap: 1rem; flex: 1;">
+                  <div>
+                    <span class="badge badge-light">${head.position}</span>
+                    <h3 style="font-size: 1.5rem; font-weight: 900; text-transform: uppercase; margin-top: 0.5rem;">${head.name}</h3>
+                    <p style="font-size: 0.75rem; font-weight: 800; text-transform: uppercase; color: var(--color-accent-dark);">${head.department} • ${head.classYear}</p>
+                  </div>
+
+                  <div style="background-color: var(--color-light-bg); border: 1px solid var(--color-border-light); border-radius: var(--radius-md); padding: 1rem; display: grid; grid-template-columns: 1fr; gap: 0.75rem;" class="md-grid-2">
+                    <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem;">
+                      <strong>Email:</strong> <span>${head.email}</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem;">
+                      <strong>Phone:</strong> <span>${head.phone}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `;
+          } else {
+            headContainer.innerHTML = `
+              <div class="card-panel" style="text-align: center; color: var(--color-primary); font-weight: 600; font-size: 0.9rem;">
+                Division head pending assignment by executive board.
+              </div>
+            `;
+          }
+        }
+
+        // Regular Members
+        const membersGrid = document.getElementById('team-members-grid');
+        if (membersGrid) {
+          if (regularMembers.length > 0) {
+            membersGrid.innerHTML = regularMembers.map(m => `
+              <div class="card-panel" style="display: flex; align-items: flex-start; gap: 1rem;">
+                <img src="${m.photoUrl}" alt="${m.name}" style="width: 4rem; height: 4rem; border-radius: var(--radius-sm); object-fit: cover; border: 1px solid var(--color-primary-hover); flex-shrink: 0;">
+                <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+                  <h4 style="font-size: 1rem; font-weight: 900; text-transform: uppercase;">${m.name}</h4>
+                  <p style="font-size: 0.65rem; font-weight: 900; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-primary-hover);">${m.position}</p>
+                  <p style="font-size: 0.75rem; color: var(--color-text-muted); font-weight: 600;">${m.department} • ${m.classYear}</p>
+                  <p style="font-size: 0.72rem; color: var(--color-text-dim);">${m.email}</p>
+                </div>
+              </div>
+            `).join('');
+          } else {
+            membersGrid.innerHTML = `
+              <div class="card-panel" style="text-align: center; color: var(--color-text-dim); font-size: 0.85rem; grid-column: 1 / -1;">
+                Additional team members can be added by Authority in the management portal.
+              </div>
+            `;
+          }
+        }
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "name": "Embedded & Robotics Club",
+  "description": "Official website of the Embedded & Robotics Club, Department of Electronics and Communication Engineering, SRM Institute of Science and Technology, Ramapuram Campus, Chennai.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

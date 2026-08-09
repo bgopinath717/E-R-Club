@@ -1,0 +1,1131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+    <title>Authority Dashboard — Embedded &amp; Robotics Club | SRM IST Ramapuram</title>
+    <meta name="description" content="Executive Authority Control Center for SRM IST Ramapuram Embedded &amp; Robotics Club." />
+    
+    <!-- Favicon / Chrome & Mobile Icon -->
+    <link rel="icon" type="image/png" href="assets/images/club_logo.png" />
+    <link rel="shortcut icon" type="image/png" href="assets/images/club_logo.png" />
+    <link rel="apple-touch-icon" href="assets/images/club_logo.png" />
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Vanilla CSS Stylesheet -->
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+
+    <div class="dashboard-layout">
+      <!-- Sidebar -->
+      <aside class="dashboard-sidebar">
+        <div>
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem;">
+            <div style="display: flex; align-items: center; gap: 0.6rem;">
+              <img src="assets/images/club_logo.png" alt="E&amp;R Club" class="club-logo-img" style="width: 36px; height: 36px;">
+              <div>
+                <span style="font-size: 0.75rem; font-weight: 900; letter-spacing: 0.15em; text-transform: uppercase; color: #FFFFFF; display: block;">AUTHORITY PORTAL</span>
+                <span style="font-size: 0.6rem; color: var(--color-accent); font-weight: 800;">SRM RAMAPURAM</span>
+              </div>
+            </div>
+            <a href="home.html" class="btn btn-outline-white btn-sm" style="padding: 0.25rem 0.5rem; font-size: 0.6rem;">Exit</a>
+          </div>
+
+          <div style="background-color: rgba(255, 255, 255, 0.05); padding: 0.75rem; border-radius: var(--radius-md); margin-bottom: 1.5rem;">
+            <div id="auth-current-name" style="font-size: 0.75rem; font-weight: 900; text-transform: uppercase;">Authority Admin</div>
+            <div id="auth-current-email" style="font-size: 0.65rem; color: var(--color-text-light); font-family: var(--font-mono);">admin@srmist.edu.in</div>
+          </div>
+
+          <nav class="dashboard-nav-list">
+            <button onclick="setDashTab('overview')" id="tab-btn-overview" class="dashboard-nav-item active">Overview</button>
+            <button onclick="setDashTab('leadership')" id="tab-btn-leadership" class="dashboard-nav-item">Leadership</button>
+            <button onclick="setDashTab('teams')" id="tab-btn-teams" class="dashboard-nav-item">Divisions &amp; Teams</button>
+            <button onclick="setDashTab('members')" id="tab-btn-members" class="dashboard-nav-item">Member Roster</button>
+            <button onclick="setDashTab('events')" id="tab-btn-events" class="dashboard-nav-item">Roadmap &amp; Sessions</button>
+            <button onclick="setDashTab('vision-mission')" id="tab-btn-vision-mission" class="dashboard-nav-item">Vision &amp; Mission</button>
+            <button onclick="setDashTab('gallery')" id="tab-btn-gallery" class="dashboard-nav-item">Media Gallery</button>
+            <button onclick="setDashTab('security')" id="tab-btn-security" class="dashboard-nav-item">Security &amp; Auth</button>
+            <button onclick="setDashTab('audit')" id="tab-btn-audit" class="dashboard-nav-item">Audit Logs</button>
+          </nav>
+        </div>
+
+        <div style="margin-top: auto; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 1rem;">
+          <button onclick="handleLogout()" class="btn btn-danger btn-sm" style="width: 100%;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Dashboard Workspace -->
+      <section id="dashboard-main-content" class="dashboard-content">
+        <!-- Tab contents rendered here -->
+      </section>
+    </div>
+
+    <!-- Modals & Overlays -->
+    <div id="generic-modal-overlay" class="modal-overlay"></div>
+    <div id="auth-modal-overlay" class="modal-overlay"></div>
+    <div id="confirm-modal-overlay" class="modal-overlay"></div>
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Scripts -->
+    <script src="js/data.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/main.js"></script>
+    <script>
+      let currentTab = 'overview';
+
+      document.addEventListener('DOMContentLoaded', () => {
+        checkAuthoritySession();
+      });
+
+      function checkAuthoritySession() {
+        const user = AuthService.getCurrentUser();
+        if (!user || user.role !== 'authority') {
+          renderPinLockScreen();
+          return;
+        }
+
+        const nameEl = document.getElementById('auth-current-name');
+        const emailEl = document.getElementById('auth-current-email');
+        if (nameEl) nameEl.innerText = user.fullName || 'Executive Board Authority';
+        if (emailEl) emailEl.innerText = user.email || 'authority@srmist.edu.in';
+
+        renderCurrentTab();
+      }
+
+      function renderPinLockScreen() {
+        const container = document.getElementById('dashboard-main-content');
+        if (!container) return;
+
+        container.innerHTML = `
+          <div style="min-height: 70vh; display: flex; align-items: center; justify-content: center;">
+            <div class="card-panel" style="max-width: 440px; width: 100%; text-align: center; padding: 2.5rem 2rem; box-shadow: var(--shadow-lg);">
+              <div style="width: 4rem; height: 4rem; margin: 0 auto 1.5rem; background-color: rgba(37, 99, 235, 0.1); border: 2px solid var(--color-primary-hover); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--color-primary-hover);">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </div>
+              <span class="badge badge-accent" style="margin-bottom: 0.5rem;">EXECUTIVE GOVERNANCE</span>
+              <h2 style="font-size: 1.5rem; font-weight: 900; text-transform: uppercase; margin: 0.5rem 0;">Authority PIN Required</h2>
+              <p style="font-size: 0.85rem; color: var(--color-text-muted); line-height: 1.5; margin-bottom: 1.5rem;">
+                Enter your 4-digit security PIN number to unlock the executive governance dashboard.
+              </p>
+
+              <form onsubmit="handleOnPagePinUnlock(event)" style="display: flex; flex-direction: column; gap: 1rem;">
+                <div style="max-width: 200px; margin: 0 auto; width: 100%;">
+                  <input type="password" id="onpage-auth-pin" class="form-input" maxlength="4" placeholder="• • • •" style="font-size: 2rem; text-align: center; letter-spacing: 0.4em; font-family: var(--font-mono); font-weight: 900; padding: 0.6rem;" autofocus required>
+                </div>
+                <div id="onpage-pin-error" style="color: var(--color-danger); font-size: 0.8rem; font-weight: 800; min-height: 1.2rem;"></div>
+                <button type="submit" class="btn btn-accent btn-lg" style="width: 100%; justify-content: center;">
+                  <span>UNLOCK DASHBOARD</span>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                </button>
+              </form>
+            </div>
+          </div>
+        `;
+
+        setTimeout(() => {
+          const pinEl = document.getElementById('onpage-auth-pin');
+          if (pinEl) pinEl.focus();
+        }, 100);
+      }
+
+      function handleOnPagePinUnlock(e) {
+        e.preventDefault();
+        const pinInput = document.getElementById('onpage-auth-pin');
+        const errEl = document.getElementById('onpage-pin-error');
+        const pin = pinInput ? pinInput.value : '';
+
+        const res = AuthService.verifyAuthorityPin(pin);
+        if (res.success) {
+          showToast('Authority Dashboard unlocked!');
+          checkAuthoritySession();
+        } else {
+          if (errEl) errEl.innerText = res.message;
+          if (pinInput) {
+            pinInput.value = '';
+            pinInput.focus();
+          }
+        }
+      }
+
+      function setDashTab(tab) {
+        currentTab = tab;
+        document.querySelectorAll('.dashboard-nav-item').forEach(b => b.classList.remove('active'));
+        const btn = document.getElementById(`tab-btn-${tab}`);
+        if (btn) btn.classList.add('active');
+        renderCurrentTab();
+      }
+
+      function renderCurrentTab() {
+        const container = document.getElementById('dashboard-main-content');
+        if (!container) return;
+
+        switch (currentTab) {
+          case 'overview': container.innerHTML = getOverviewHtml(); break;
+          case 'leadership': container.innerHTML = getLeadershipHtml(); break;
+          case 'teams': container.innerHTML = getTeamsHtml(); break;
+          case 'members': container.innerHTML = getMembersHtml(); break;
+          case 'events': container.innerHTML = getEventsHtml(); break;
+          case 'vision-mission': container.innerHTML = getVisionMissionHtml(); break;
+          case 'gallery': container.innerHTML = getGalleryHtml(); break;
+          case 'security': container.innerHTML = getSecurityHtml(); break;
+          case 'audit': container.innerHTML = getAuditHtml(); break;
+          default: container.innerHTML = getOverviewHtml(); break;
+        }
+      }
+
+      // 1. Overview
+      function getOverviewHtml() {
+        const users = StorageService.getUsers();
+        const events = StorageService.getEvents();
+        const teams = StorageService.getTeams();
+        const audit = StorageService.getAuditLogs();
+
+        return `
+          <div style="display: flex; flex-direction: column; gap: 2rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--color-border-subtle); padding-bottom: 1rem;">
+              <div>
+                <span class="badge badge-light">EXECUTIVE DASHBOARD</span>
+                <h1 style="font-size: 1.75rem; font-weight: 900; text-transform: uppercase; margin-top: 0.25rem;">Club Control Center</h1>
+              </div>
+              <button onclick="openEventModal()" class="btn btn-primary btn-sm">
+                <span>+ New Session</span>
+              </button>
+            </div>
+
+            <!-- Stats -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.25rem;">
+              <div class="stat-card">
+                <div>
+                  <span style="font-size: 0.65rem; font-weight: 800; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-text-dim);">Registered Members</span>
+                  <div class="stat-val">${users.length}</div>
+                </div>
+              </div>
+              <div class="stat-card">
+                <div>
+                  <span style="font-size: 0.65rem; font-weight: 800; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-text-dim);">Total Sessions</span>
+                  <div class="stat-val">${events.length}</div>
+                </div>
+              </div>
+              <div class="stat-card">
+                <div>
+                  <span style="font-size: 0.65rem; font-weight: 800; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-text-dim);">Active Divisions</span>
+                  <div class="stat-val">${teams.length}</div>
+                </div>
+              </div>
+              <div class="stat-card">
+                <div>
+                  <span style="font-size: 0.65rem; font-weight: 800; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-text-dim);">Audit Log Records</span>
+                  <div class="stat-val">${audit.length}</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Recent Activity -->
+            <div class="card-panel">
+              <h3 style="font-size: 1.1rem; font-weight: 900; text-transform: uppercase; margin-bottom: 1rem;">Recent Governance History</h3>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Timestamp</th>
+                      <th>Action</th>
+                      <th>Target</th>
+                      <th>Authority</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${audit.slice(0, 6).map(l => `
+                      <tr>
+                        <td style="font-family: var(--font-mono); font-size: 0.72rem;">${new Date(l.timestamp).toLocaleString()}</td>
+                        <td><strong>${l.action}</strong></td>
+                        <td>${l.affectedItem}</td>
+                        <td style="font-family: var(--font-mono); font-size: 0.72rem;">${l.authorityEmail}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // 2. Leadership
+      function getLeadershipHtml() {
+        const leadership = StorageService.getLeadership();
+        return `
+          <div style="display: flex; flex-direction: column; gap: 2rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--color-border-subtle); padding-bottom: 1rem;">
+              <div>
+                <span class="badge badge-light">EXECUTIVE DIRECTORY</span>
+                <h1 style="font-size: 1.75rem; font-weight: 900; text-transform: uppercase; margin-top: 0.25rem;">Leadership Management</h1>
+              </div>
+              <button onclick="openLeaderModal()" class="btn btn-primary btn-sm">+ Add Officer</button>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Order</th>
+                    <th>Officer</th>
+                    <th>Position</th>
+                    <th>Department</th>
+                    <th>Contact</th>
+                    <th style="text-align: right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${leadership.map(l => `
+                    <tr>
+                      <td><strong>#${l.order}</strong></td>
+                      <td>
+                        <div style="display: flex; align-items: center; gap: 0.75rem;">
+                          <img src="${l.photoUrl}" alt="${l.name}" style="width: 2.5rem; height: 2.5rem; border-radius: var(--radius-sm); object-fit: cover;">
+                          <div>
+                            <strong>${l.name}</strong>
+                            <div style="font-size: 0.7rem; color: var(--color-text-dim);">${l.classYear}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td><span class="badge badge-light">${l.position}</span></td>
+                      <td>${l.department}</td>
+                      <td style="font-size: 0.75rem;">${l.email}<br>${l.phone}</td>
+                      <td style="text-align: right;">
+                        <div class="table-actions">
+                          <button onclick="openLeaderModal('${l.id}')" class="btn btn-secondary btn-sm" style="padding: 0.4rem 0.85rem;">Edit</button>
+                          <button onclick="deleteLeader('${l.id}', '${l.name}')" class="btn btn-danger btn-sm" style="padding: 0.4rem 0.85rem;">Delete</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      // 3. Teams
+      function getTeamsHtml() {
+        const teams = StorageService.getTeams();
+        return `
+          <div style="display: flex; flex-direction: column; gap: 2rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--color-border-subtle); padding-bottom: 1rem;">
+              <div>
+                <span class="badge badge-light">OPERATIONAL WINGS</span>
+                <h1 style="font-size: 1.75rem; font-weight: 900; text-transform: uppercase; margin-top: 0.25rem;">Divisions &amp; Teams</h1>
+              </div>
+              <button onclick="openTeamModal()" class="btn btn-primary btn-sm">+ Add Division</button>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr; gap: 1.5rem;" class="md-grid-2">
+              ${teams.map(t => `
+                <div class="card-panel" style="display: flex; flex-direction: column; justify-content: space-between; gap: 1rem;">
+                  <div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                      <span class="badge badge-light">ORDER #${t.order}</span>
+                      <div class="btn-group">
+                        <button onclick="openTeamModal('${t.id}')" class="btn btn-secondary btn-sm" style="padding: 0.4rem 0.85rem;">Edit</button>
+                        <button onclick="deleteTeam('${t.id}', '${t.name}')" class="btn btn-danger btn-sm" style="padding: 0.4rem 0.85rem;">Delete</button>
+                      </div>
+                    </div>
+                    <h3 style="font-size: 1.25rem; font-weight: 900; text-transform: uppercase; margin: 0.5rem 0;">${t.name}</h3>
+                    <p style="font-size: 0.85rem; color: var(--color-text-muted);">${t.description}</p>
+                  </div>
+                  <div style="font-size: 0.75rem; color: var(--color-text-dim);">
+                    <strong>Responsibilities:</strong> ${t.responsibilities.join(' • ')}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      // 4. Members
+      function getMembersHtml() {
+        const members = StorageService.getTeamMembers();
+        const teams = StorageService.getTeams();
+
+        return `
+          <div style="display: flex; flex-direction: column; gap: 2rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--color-border-subtle); padding-bottom: 1rem;">
+              <div>
+                <span class="badge badge-light">ROSTER REPOSITORY</span>
+                <h1 style="font-size: 1.75rem; font-weight: 900; text-transform: uppercase; margin-top: 0.25rem;">Team Member Management</h1>
+              </div>
+              <button onclick="openMemberModal()" class="btn btn-primary btn-sm">+ Add Member</button>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Member</th>
+                    <th>Division</th>
+                    <th>Role</th>
+                    <th>Contact</th>
+                    <th style="text-align: right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${members.map(m => {
+                    const team = teams.find(t => t.id === m.teamId);
+                    return `
+                      <tr>
+                        <td>
+                          <div style="display: flex; align-items: center; gap: 0.75rem;">
+                            <img src="${m.photoUrl}" alt="${m.name}" style="width: 2.25rem; height: 2.25rem; border-radius: var(--radius-sm); object-fit: cover;">
+                            <div>
+                              <strong>${m.name}</strong>
+                              <div style="font-size: 0.7rem; color: var(--color-text-dim);">${m.department} • ${m.classYear}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td><span class="badge badge-light">${team ? team.name : m.teamId}</span></td>
+                        <td><span class="badge ${m.isHead ? 'badge-upcoming' : 'badge-light'}">${m.position}</span></td>
+                        <td style="font-size: 0.75rem;">${m.email}</td>
+                        <td style="text-align: right;">
+                          <div class="table-actions">
+                            <button onclick="openMemberModal('${m.id}')" class="btn btn-secondary btn-sm" style="padding: 0.4rem 0.85rem;">Edit</button>
+                            <button onclick="deleteMember('${m.id}', '${m.name}')" class="btn btn-danger btn-sm" style="padding: 0.4rem 0.85rem;">Delete</button>
+                          </div>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      // 5. Events
+      function getEventsHtml() {
+        const events = StorageService.getEvents();
+        return `
+          <div style="display: flex; flex-direction: column; gap: 2rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--color-border-subtle); padding-bottom: 1rem;">
+              <div>
+                <span class="badge badge-light">SCHEDULE &amp; TIMELINE</span>
+                <h1 style="font-size: 1.75rem; font-weight: 900; text-transform: uppercase; margin-top: 0.25rem;">Roadmap &amp; Sessions</h1>
+              </div>
+              <button onclick="openEventModal()" class="btn btn-primary btn-sm">+ Create Session</button>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Session Name</th>
+                    <th>Type</th>
+                    <th>Date &amp; Time</th>
+                    <th>Venue</th>
+                    <th>Status</th>
+                    <th style="text-align: right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${events.map(e => `
+                    <tr>
+                      <td><strong>${e.name}</strong></td>
+                      <td><span class="badge badge-light">${e.type}</span></td>
+                      <td style="font-size: 0.75rem;">${e.date}<br>${e.time}</td>
+                      <td>${e.venue}</td>
+                      <td>
+                        <span class="badge ${e.status === 'COMPLETED' ? 'badge-success' : e.status === 'UPCOMING' ? 'badge-upcoming' : 'badge-locked'}">
+                          ${e.status}
+                        </span>
+                      </td>
+                      <td style="text-align: right;">
+                        <div class="table-actions">
+                          <button onclick="toggleEventStatus('${e.id}')" class="btn btn-secondary btn-sm" style="padding: 0.4rem 0.75rem;">Status</button>
+                          <button onclick="openEventModal('${e.id}')" class="btn btn-secondary btn-sm" style="padding: 0.4rem 0.75rem;">Edit</button>
+                          <button onclick="deleteEvent('${e.id}', '${e.name}')" class="btn btn-danger btn-sm" style="padding: 0.4rem 0.75rem;">Delete</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      // 6. Vision & Mission
+      function getVisionMissionHtml() {
+        const vm = StorageService.getVisionMission();
+        return `
+          <div style="display: flex; flex-direction: column; gap: 2rem;">
+            <div style="border-bottom: 1px solid var(--color-border-subtle); padding-bottom: 1rem;">
+              <span class="badge badge-light">CHARTER CONFIGURATION</span>
+              <h1 style="font-size: 1.75rem; font-weight: 900; text-transform: uppercase; margin-top: 0.25rem;">Vision &amp; Mission Editor</h1>
+            </div>
+
+            <form onsubmit="saveVisionMission(event)" class="card-panel">
+              <div class="form-group">
+                <label class="form-label">About the Club</label>
+                <textarea id="vm-about" class="form-textarea" rows="3">${vm.about}</textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Core Purpose</label>
+                <textarea id="vm-purpose" class="form-textarea" rows="3">${vm.purpose}</textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Official Vision</label>
+                <textarea id="vm-vision" class="form-textarea" rows="2">${vm.vision}</textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Motto (Slogan)</label>
+                <input id="vm-motto" class="form-input" value="${vm.motto}">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Mission Directives (one per line)</label>
+                <textarea id="vm-mission" class="form-textarea" rows="5">${vm.mission.join('\n')}</textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Operational Objectives (one per line)</label>
+                <textarea id="vm-objectives" class="form-textarea" rows="4">${vm.objectives.join('\n')}</textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Member Benefits (one per line)</label>
+                <textarea id="vm-benefits" class="form-textarea" rows="4">${vm.benefits.join('\n')}</textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label">What Students Learn (one per line)</label>
+                <textarea id="vm-learn" class="form-textarea" rows="4">${vm.whatStudentsLearn.join('\n')}</textarea>
+              </div>
+              <div style="text-align: right; margin-top: 1.5rem;">
+                <button type="submit" class="btn btn-primary btn-lg">Save Charter Updates</button>
+              </div>
+            </form>
+          </div>
+        `;
+      }
+
+      // 7. Gallery
+      function getGalleryHtml() {
+        const media = StorageService.getMedia();
+        return `
+          <div style="display: flex; flex-direction: column; gap: 2rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--color-border-subtle); padding-bottom: 1rem;">
+              <div>
+                <span class="badge badge-light">ASSET REPOSITORY</span>
+                <h1 style="font-size: 1.75rem; font-weight: 900; text-transform: uppercase; margin-top: 0.25rem;">Media Gallery</h1>
+              </div>
+              <button onclick="openMediaModal()" class="btn btn-primary btn-sm">+ Upload Image</button>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1.25rem;">
+              ${media.map(m => `
+                <div class="card-panel" style="padding: 1rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem;">
+                  <img src="${m.imageUrl}" alt="${m.title}" style="width: 100%; height: 10rem; object-fit: cover; border-radius: var(--radius-sm);">
+                  <div>
+                    <span class="badge badge-light" style="font-size: 0.6rem;">${m.category}</span>
+                    <h4 style="font-size: 0.9rem; font-weight: 900; margin-top: 0.35rem;">${m.title}</h4>
+                    <p style="font-size: 0.7rem; color: var(--color-text-dim);">${m.date}</p>
+                  </div>
+                  <button onclick="deleteMedia('${m.id}', '${m.title}')" class="btn btn-danger btn-sm" style="width: 100%;">Remove</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      // 8. Security & Settings
+      function getSecurityHtml() {
+        const settings = StorageService.getSettings();
+        return `
+          <div style="display: flex; flex-direction: column; gap: 2rem;">
+            <div style="border-bottom: 1px solid var(--color-border-subtle); padding-bottom: 1rem;">
+              <span class="badge badge-light">PORTAL CONFIGURATION</span>
+              <h1 style="font-size: 1.75rem; font-weight: 900; text-transform: uppercase; margin-top: 0.25rem;">Security &amp; Settings</h1>
+            </div>
+
+            <form onsubmit="saveSettings(event)" class="card-panel">
+              <div class="form-group">
+                <label class="form-label">Weekly Schedule Banner Note</label>
+                <textarea id="set-schedule" class="form-textarea" rows="2">${settings.weeklyScheduleNote}</textarea>
+              </div>
+              <div class="form-row form-row-2">
+                <div class="form-group">
+                  <label class="form-label">Session Activity Day</label>
+                  <input id="set-act-day" class="form-input" value="${settings.activityDay}">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Schedule Release Day</label>
+                  <input id="set-rel-day" class="form-input" value="${settings.releaseDay}">
+                </div>
+              </div>
+              <div class="form-row form-row-2">
+                <div class="form-group">
+                  <label class="form-label">Official Instagram URL</label>
+                  <input id="set-insta" class="form-input" value="${settings.instagramUrl}">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">WhatsApp Channel URL</label>
+                  <input id="set-wa" class="form-input" value="${settings.whatsappUrl}">
+                </div>
+              </div>
+              <div style="text-align: right; margin-top: 1rem;">
+                <button type="submit" class="btn btn-primary btn-lg">Save Settings</button>
+              </div>
+            </form>
+          </div>
+        `;
+      }
+
+      // 9. Audit
+      function getAuditHtml() {
+        const audit = StorageService.getAuditLogs();
+        return `
+          <div style="display: flex; flex-direction: column; gap: 2rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--color-border-subtle); padding-bottom: 1rem;">
+              <div>
+                <span class="badge badge-light">SYSTEM COMPLIANCE</span>
+                <h1 style="font-size: 1.75rem; font-weight: 900; text-transform: uppercase; margin-top: 0.25rem;">Audit &amp; Activity History</h1>
+              </div>
+              <button onclick="clearAudit()" class="btn btn-danger btn-sm">Clear Logs</button>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Action</th>
+                    <th>Affected Item</th>
+                    <th>Executive Authority</th>
+                    <th>Details</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${audit.map(l => `
+                    <tr>
+                      <td style="font-family: var(--font-mono); font-size: 0.72rem;">${new Date(l.timestamp).toLocaleString()}</td>
+                      <td><strong>${l.action}</strong></td>
+                      <td>${l.affectedItem}</td>
+                      <td style="font-family: var(--font-mono); font-size: 0.72rem;">${l.authorityEmail}</td>
+                      <td style="font-size: 0.75rem; color: var(--color-text-dim);">${l.details || '-'}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      // --- Modals and Handlers ---
+      function openLeaderModal(leaderId = null) {
+        const leadership = StorageService.getLeadership();
+        const leader = leaderId ? leadership.find(l => l.id === leaderId) : null;
+        const overlay = document.getElementById('generic-modal-overlay');
+
+        overlay.innerHTML = `
+          <div class="modal-box">
+            <div class="modal-header">
+              <h3 style="font-size: 1.15rem; font-weight: 900; text-transform: uppercase;">${leader ? 'Edit Leadership Officer' : 'Add Leadership Officer'}</h3>
+              <button onclick="closeGenericModal()" class="btn btn-secondary btn-sm" style="padding: 0.25rem;">X</button>
+            </div>
+            <form onsubmit="handleSaveLeader(event, '${leaderId || ''}')">
+              <div class="modal-body" style="display: flex; flex-direction: column; gap: 1rem;">
+                <div class="form-group">
+                  <label class="form-label">Full Name</label>
+                  <input type="text" id="lead-name" class="form-input" value="${leader ? leader.name : ''}" required>
+                </div>
+                <div class="form-row form-row-2">
+                  <div class="form-group">
+                    <label class="form-label">Position</label>
+                    <input type="text" id="lead-pos" class="form-input" value="${leader ? leader.position : 'Executive Officer'}" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Order</label>
+                    <input type="number" id="lead-order" class="form-input" value="${leader ? leader.order : leadership.length + 1}" required>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Photo URL</label>
+                  <input type="url" id="lead-photo" class="form-input" value="${leader ? leader.photoUrl : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500&auto=format&fit=crop&q=80'}" required>
+                </div>
+                <div class="form-row form-row-2">
+                  <div class="form-group">
+                    <label class="form-label">Department</label>
+                    <input type="text" id="lead-dept" class="form-input" value="${leader ? leader.department : 'ECE'}" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Class Year</label>
+                    <input type="text" id="lead-year" class="form-input" value="${leader ? leader.classYear : 'Final Year'}" required>
+                  </div>
+                </div>
+                <div class="form-row form-row-2">
+                  <div class="form-group">
+                    <label class="form-label">Email</label>
+                    <input type="email" id="lead-email" class="form-input" value="${leader ? leader.email : 'leader@srmist.edu.in'}" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Phone</label>
+                    <input type="text" id="lead-phone" class="form-input" value="${leader ? leader.phone : '+91 98765 43210'}" required>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Short Biography</label>
+                  <textarea id="lead-bio" class="form-textarea" rows="2">${leader ? leader.bio : ''}</textarea>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" onclick="closeGenericModal()" class="btn btn-secondary">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Officer</button>
+              </div>
+            </form>
+          </div>
+        `;
+        overlay.classList.add('active');
+      }
+
+      function handleSaveLeader(e, leaderId) {
+        e.preventDefault();
+        const user = AuthService.getCurrentUser();
+        const member = {
+          id: leaderId || `lead-${Date.now()}`,
+          name: document.getElementById('lead-name').value,
+          position: document.getElementById('lead-pos').value,
+          order: parseInt(document.getElementById('lead-order').value, 10),
+          photoUrl: document.getElementById('lead-photo').value,
+          department: document.getElementById('lead-dept').value,
+          classYear: document.getElementById('lead-year').value,
+          email: document.getElementById('lead-email').value,
+          phone: document.getElementById('lead-phone').value,
+          bio: document.getElementById('lead-bio').value
+        };
+
+        StorageService.saveLeadership(member, user?.email);
+        closeGenericModal();
+        showToast('Leadership record saved');
+        renderCurrentTab();
+      }
+
+      function deleteLeader(id, name) {
+        showConfirm('Delete Officer', `Are you sure you want to remove ${name}?`, () => {
+          StorageService.deleteLeadership(id, AuthService.getCurrentUser()?.email);
+          showToast('Officer removed');
+          renderCurrentTab();
+        });
+      }
+
+      function openTeamModal(teamId = null) {
+        const teams = StorageService.getTeams();
+        const team = teamId ? teams.find(t => t.id === teamId) : null;
+        const overlay = document.getElementById('generic-modal-overlay');
+
+        overlay.innerHTML = `
+          <div class="modal-box">
+            <div class="modal-header">
+              <h3 style="font-size: 1.15rem; font-weight: 900; text-transform: uppercase;">${team ? 'Edit Division' : 'Add Division'}</h3>
+              <button onclick="closeGenericModal()" class="btn btn-secondary btn-sm" style="padding: 0.25rem;">X</button>
+            </div>
+            <form onsubmit="handleSaveTeam(event, '${teamId || ''}')">
+              <div class="modal-body" style="display: flex; flex-direction: column; gap: 1rem;">
+                <div class="form-group">
+                  <label class="form-label">Division Name</label>
+                  <input type="text" id="tm-name" class="form-input" value="${team ? team.name : ''}" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Order</label>
+                  <input type="number" id="tm-order" class="form-input" value="${team ? team.order : teams.length + 1}" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Description</label>
+                  <textarea id="tm-desc" class="form-textarea" rows="3" required>${team ? team.description : ''}</textarea>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Responsibilities (one per line)</label>
+                  <textarea id="tm-resp" class="form-textarea" rows="4">${team ? team.responsibilities.join('\n') : ''}</textarea>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" onclick="closeGenericModal()" class="btn btn-secondary">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Division</button>
+              </div>
+            </form>
+          </div>
+        `;
+        overlay.classList.add('active');
+      }
+
+      function handleSaveTeam(e, teamId) {
+        e.preventDefault();
+        const resp = document.getElementById('tm-resp').value.split('\n').filter(r => r.trim());
+        const team = {
+          id: teamId || `team-${Date.now()}`,
+          name: document.getElementById('tm-name').value.toUpperCase(),
+          order: parseInt(document.getElementById('tm-order').value, 10),
+          description: document.getElementById('tm-desc').value,
+          responsibilities: resp.length > 0 ? resp : ['Technical workshops']
+        };
+
+        StorageService.saveTeam(team, AuthService.getCurrentUser()?.email);
+        closeGenericModal();
+        showToast('Division saved');
+        renderCurrentTab();
+      }
+
+      function deleteTeam(id, name) {
+        showConfirm('Delete Division', `Are you sure you want to remove division ${name}?`, () => {
+          StorageService.deleteTeam(id, AuthService.getCurrentUser()?.email);
+          showToast('Division deleted');
+          renderCurrentTab();
+        });
+      }
+
+      function openMemberModal(memberId = null) {
+        const members = StorageService.getTeamMembers();
+        const member = memberId ? members.find(m => m.id === memberId) : null;
+        const teams = StorageService.getTeams();
+        const overlay = document.getElementById('generic-modal-overlay');
+
+        overlay.innerHTML = `
+          <div class="modal-box">
+            <div class="modal-header">
+              <h3 style="font-size: 1.15rem; font-weight: 900; text-transform: uppercase;">${member ? 'Edit Member' : 'Add Member'}</h3>
+              <button onclick="closeGenericModal()" class="btn btn-secondary btn-sm" style="padding: 0.25rem;">X</button>
+            </div>
+            <form onsubmit="handleSaveMember(event, '${memberId || ''}')">
+              <div class="modal-body" style="display: flex; flex-direction: column; gap: 1rem;">
+                <div class="form-group">
+                  <label class="form-label">Full Name</label>
+                  <input type="text" id="mbr-name" class="form-input" value="${member ? member.name : ''}" required>
+                </div>
+                <div class="form-row form-row-2">
+                  <div class="form-group">
+                    <label class="form-label">Division</label>
+                    <select id="mbr-team" class="form-select">
+                      ${teams.map(t => `<option value="${t.id}" ${member && member.teamId === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Position / Role</label>
+                    <input type="text" id="mbr-pos" class="form-input" value="${member ? member.position : 'Member'}" required>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Photo URL</label>
+                  <input type="url" id="mbr-photo" class="form-input" value="${member ? member.photoUrl : 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=500&auto=format&fit=crop&q=80'}" required>
+                </div>
+                <div class="form-row form-row-2">
+                  <div class="form-group">
+                    <label class="form-label">Department</label>
+                    <input type="text" id="mbr-dept" class="form-input" value="${member ? member.department : 'ECE'}" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Class Year</label>
+                    <input type="text" id="mbr-year" class="form-input" value="${member ? member.classYear : '2nd Year'}" required>
+                  </div>
+                </div>
+                <div class="form-row form-row-2">
+                  <div class="form-group">
+                    <label class="form-label">Email</label>
+                    <input type="email" id="mbr-email" class="form-input" value="${member ? member.email : 'student@srmist.edu.in'}" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Phone</label>
+                    <input type="text" id="mbr-phone" class="form-input" value="${member ? member.phone : '+91 98765 00000'}">
+                  </div>
+                </div>
+                <div class="form-group" style="display: flex; align-items: center; gap: 0.5rem;">
+                  <input type="checkbox" id="mbr-head" ${member && member.isHead ? 'checked' : ''} style="width: 1.1rem; height: 1.1rem;">
+                  <label for="mbr-head" style="font-size: 0.8rem; font-weight: 700;">Division Head Officer</label>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" onclick="closeGenericModal()" class="btn btn-secondary">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Member</button>
+              </div>
+            </form>
+          </div>
+        `;
+        overlay.classList.add('active');
+      }
+
+      function handleSaveMember(e, memberId) {
+        e.preventDefault();
+        const tm = {
+          id: memberId || `tm-${Date.now()}`,
+          name: document.getElementById('mbr-name').value,
+          teamId: document.getElementById('mbr-team').value,
+          position: document.getElementById('mbr-pos').value,
+          photoUrl: document.getElementById('mbr-photo').value,
+          department: document.getElementById('mbr-dept').value,
+          classYear: document.getElementById('mbr-year').value,
+          email: document.getElementById('mbr-email').value,
+          phone: document.getElementById('mbr-phone').value,
+          isHead: document.getElementById('mbr-head').checked
+        };
+
+        StorageService.saveTeamMember(tm, AuthService.getCurrentUser()?.email);
+        closeGenericModal();
+        showToast('Team member saved');
+        renderCurrentTab();
+      }
+
+      function deleteMember(id, name) {
+        showConfirm('Remove Member', `Are you sure you want to remove ${name}?`, () => {
+          StorageService.deleteTeamMember(id, AuthService.getCurrentUser()?.email);
+          showToast('Member removed');
+          renderCurrentTab();
+        });
+      }
+
+      function openEventModal(eventId = null) {
+        const events = StorageService.getEvents();
+        const event = eventId ? events.find(e => e.id === eventId) : null;
+        const overlay = document.getElementById('generic-modal-overlay');
+
+        overlay.innerHTML = `
+          <div class="modal-box modal-box-lg">
+            <div class="modal-header">
+              <h3 style="font-size: 1.15rem; font-weight: 900; text-transform: uppercase;">${event ? 'Edit Activity Session' : 'Create Activity Session'}</h3>
+              <button onclick="closeGenericModal()" class="btn btn-secondary btn-sm" style="padding: 0.25rem;">X</button>
+            </div>
+            <form onsubmit="handleSaveEvent(event, '${eventId || ''}')">
+              <div class="modal-body" style="display: flex; flex-direction: column; gap: 1rem;">
+                <div class="form-group">
+                  <label class="form-label">Session Name</label>
+                  <input type="text" id="evt-name" class="form-input" value="${event ? event.name : ''}" required>
+                </div>
+                <div class="form-row form-row-3">
+                  <div class="form-group">
+                    <label class="form-label">Activity Type</label>
+                    <select id="evt-type" class="form-select">
+                      <option value="WORKSHOP" ${event && event.type === 'WORKSHOP' ? 'selected' : ''}>WORKSHOP</option>
+                      <option value="WEBINAR" ${event && event.type === 'WEBINAR' ? 'selected' : ''}>WEBINAR</option>
+                      <option value="IDEATHON" ${event && event.type === 'IDEATHON' ? 'selected' : ''}>IDEATHON</option>
+                      <option value="COMPETITION" ${event && event.type === 'COMPETITION' ? 'selected' : ''}>COMPETITION</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Status</label>
+                    <select id="evt-status" class="form-select">
+                      <option value="UPCOMING" ${event && event.status === 'UPCOMING' ? 'selected' : ''}>UPCOMING</option>
+                      <option value="COMPLETED" ${event && event.status === 'COMPLETED' ? 'selected' : ''}>COMPLETED</option>
+                      <option value="LOCKED" ${event && event.status === 'LOCKED' ? 'selected' : ''}>LOCKED</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Unlock Date</label>
+                    <input type="date" id="evt-unlock" class="form-input" value="${event ? event.unlockDate || '' : ''}">
+                  </div>
+                </div>
+                <div class="form-row form-row-3">
+                  <div class="form-group">
+                    <label class="form-label">Date (e.g. 19 August 2026)</label>
+                    <input type="text" id="evt-date" class="form-input" value="${event ? event.date : '19 August 2026'}" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Time Slot</label>
+                    <input type="text" id="evt-time" class="form-input" value="${event ? event.time : '12:40 PM – 1:30 PM'}" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Venue</label>
+                    <input type="text" id="evt-venue" class="form-input" value="${event ? event.venue : 'ECE Embedded Systems Lab'}" required>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Description</label>
+                  <textarea id="evt-desc" class="form-textarea" rows="2" required>${event ? event.description : ''}</textarea>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Problem Statement</label>
+                  <input type="text" id="evt-prob" class="form-input" value="${event ? event.problemStatement || '' : ''}">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Objectives (one per line)</label>
+                  <textarea id="evt-obj" class="form-textarea" rows="3">${event && event.objectives ? event.objectives.join('\n') : ''}</textarea>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Registration URL</label>
+                  <input type="url" id="evt-link" class="form-input" value="${event ? event.registrationLink || '' : ''}">
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" onclick="closeGenericModal()" class="btn btn-secondary">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Session</button>
+              </div>
+            </form>
+          </div>
+        `;
+        overlay.classList.add('active');
+      }
+
+      function handleSaveEvent(e, eventId) {
+        e.preventDefault();
+        const obj = document.getElementById('evt-obj').value.split('\n').filter(o => o.trim());
+        const event = {
+          id: eventId || `event-${Date.now()}`,
+          name: document.getElementById('evt-name').value,
+          type: document.getElementById('evt-type').value,
+          status: document.getElementById('evt-status').value,
+          unlockDate: document.getElementById('evt-unlock').value,
+          date: document.getElementById('evt-date').value,
+          time: document.getElementById('evt-time').value,
+          venue: document.getElementById('evt-venue').value,
+          description: document.getElementById('evt-desc').value,
+          problemStatement: document.getElementById('evt-prob').value || undefined,
+          objectives: obj.length > 0 ? obj : undefined,
+          registrationLink: document.getElementById('evt-link').value || undefined,
+          photos: []
+        };
+
+        StorageService.saveEvent(event, AuthService.getCurrentUser()?.email);
+        closeGenericModal();
+        showToast('Activity session saved');
+        renderCurrentTab();
+      }
+
+      function toggleEventStatus(id) {
+        const event = StorageService.getEventById(id);
+        if (!event) return;
+        const next = event.status === 'LOCKED' ? 'UPCOMING' : event.status === 'UPCOMING' ? 'COMPLETED' : 'LOCKED';
+        StorageService.updateEventStatus(id, next, AuthService.getCurrentUser()?.email);
+        showToast(`Status set to ${next}`);
+        renderCurrentTab();
+      }
+
+      function deleteEvent(id, name) {
+        showConfirm('Delete Activity', `Are you sure you want to delete session ${name}?`, () => {
+          StorageService.deleteEvent(id, AuthService.getCurrentUser()?.email);
+          showToast('Session deleted');
+          renderCurrentTab();
+        });
+      }
+
+      function saveVisionMission(e) {
+        e.preventDefault();
+        const updated = {
+          about: document.getElementById('vm-about').value,
+          purpose: document.getElementById('vm-purpose').value,
+          vision: document.getElementById('vm-vision').value,
+          motto: document.getElementById('vm-motto').value,
+          mission: document.getElementById('vm-mission').value.split('\n').filter(s => s.trim()),
+          objectives: document.getElementById('vm-objectives').value.split('\n').filter(s => s.trim()),
+          benefits: document.getElementById('vm-benefits').value.split('\n').filter(s => s.trim()),
+          whatStudentsLearn: document.getElementById('vm-learn').value.split('\n').filter(s => s.trim()),
+          futureScope: StorageService.getVisionMission().futureScope || []
+        };
+
+        StorageService.saveVisionMission(updated, AuthService.getCurrentUser()?.email);
+        showToast('Vision & Mission Charter updated');
+        renderCurrentTab();
+      }
+
+      function openMediaModal() {
+        const overlay = document.getElementById('generic-modal-overlay');
+        overlay.innerHTML = `
+          <div class="modal-box">
+            <div class="modal-header">
+              <h3 style="font-size: 1.15rem; font-weight: 900; text-transform: uppercase;">Upload Gallery Image</h3>
+              <button onclick="closeGenericModal()" class="btn btn-secondary btn-sm" style="padding: 0.25rem;">X</button>
+            </div>
+            <form onsubmit="handleSaveMedia(event)">
+              <div class="modal-body" style="display: flex; flex-direction: column; gap: 1rem;">
+                <div class="form-group">
+                  <label class="form-label">Image Title</label>
+                  <input type="text" id="med-title" class="form-input" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Category</label>
+                  <select id="med-cat" class="form-select">
+                    <option value="Workshops">Workshops</option>
+                    <option value="Events">Events</option>
+                    <option value="Webinars">Webinars</option>
+                    <option value="Competitions">Competitions</option>
+                    <option value="Projects">Projects</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Image URL</label>
+                  <input type="url" id="med-url" class="form-input" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Event Date</label>
+                  <input type="text" id="med-date" class="form-input" placeholder="12 August 2026" required>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" onclick="closeGenericModal()" class="btn btn-secondary">Cancel</button>
+                <button type="submit" class="btn btn-primary">Add Image</button>
+              </div>
+            </form>
+          </div>
+        `;
+        overlay.classList.add('active');
+      }
+
+      function handleSaveMedia(e) {
+        e.preventDefault();
+        const item = {
+          id: `media-${Date.now()}`,
+          title: document.getElementById('med-title').value,
+          category: document.getElementById('med-cat').value,
+          imageUrl: document.getElementById('med-url').value,
+          date: document.getElementById('med-date').value
+        };
+
+        StorageService.saveMedia(item, AuthService.getCurrentUser()?.email);
+        closeGenericModal();
+        showToast('Image uploaded');
+        renderCurrentTab();
+      }
+
+      function deleteMedia(id, title) {
+        showConfirm('Delete Image', `Are you sure you want to remove ${title}?`, () => {
+          StorageService.deleteMedia(id, AuthService.getCurrentUser()?.email);
+          showToast('Image removed');
+          renderCurrentTab();
+        });
+      }
+
+      function saveSettings(e) {
+        e.preventDefault();
+        const updated = {
+          weeklyScheduleNote: document.getElementById('set-schedule').value,
+          activityDay: document.getElementById('set-act-day').value,
+          releaseDay: document.getElementById('set-rel-day').value,
+          instagramUrl: document.getElementById('set-insta').value,
+          whatsappUrl: document.getElementById('set-wa').value,
+          initialSetupDone: true
+        };
+
+        StorageService.saveSettings(updated, AuthService.getCurrentUser()?.email);
+        showToast('Settings saved');
+        renderCurrentTab();
+      }
+
+      function clearAudit() {
+        showConfirm('Purge Logs', 'Are you sure you want to clear all historical audit logs?', () => {
+          StorageService.clearAuditLogs(AuthService.getCurrentUser()?.email);
+          showToast('Logs purged');
+          renderCurrentTab();
+        });
+      }
+
+      function closeGenericModal() {
+        const overlay = document.getElementById('generic-modal-overlay');
+        if (overlay) overlay.classList.remove('active');
+      }
+    </script>
+  </body>
+</html>
