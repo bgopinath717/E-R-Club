@@ -103,8 +103,11 @@ const StorageService = {
 
   // --- Leadership ---
   getLeadership() {
+    if (typeof liveLeadership !== 'undefined' && Array.isArray(liveLeadership) && liveLeadership.length > 0) {
+      return [...liveLeadership].sort((a, b) => (a.order || 0) - (b.order || 0));
+    }
     return getItem(STORAGE_KEYS.LEADERSHIP, initialLeadership)
-      .sort((a, b) => a.order - b.order);
+      .sort((a, b) => (a.order || 0) - (b.order || 0));
   },
 
   saveLeadership(member, authorityEmail) {

@@ -317,33 +317,75 @@
 
     <!-- Scripts -->
     <script src="js/data.js"></script>
+    <script src="js/api.js"></script>
     <script src="js/storage.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/main.js"></script>
     <script>
-      document.addEventListener('DOMContentLoaded', () => {
-        // Load Leadership
-        const leadership = StorageService.getLeadership();
+      function getInitials(name) {
+        if (!name) return 'ER';
+        const parts = name.trim().split(/\s+/);
+        if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+      }
+
+      function renderLeadershipRoster(leadership) {
         const leadGrid = document.getElementById('home-leadership-grid');
-        if (leadGrid) {
-          leadGrid.innerHTML = leadership.map(l => `
+        if (!leadGrid) return;
+
+        leadGrid.innerHTML = leadership.map(l => {
+          const hasPhoto = !!(l.photoUrl && typeof l.photoUrl === 'string' && l.photoUrl.trim());
+          const photoHtml = hasPhoto
+            ? `<img src="${l.photoUrl}" alt="${l.name}" class="leader-card-img">`
+            : `<div class="leader-card-img leader-card-placeholder">
+                <div class="avatar-initials-wrap">
+                  <div class="avatar-initials-circle">${getInitials(l.name)}</div>
+                  <div class="avatar-role-tag">${l.position || 'OFFICER'}</div>
+                </div>
+              </div>`;
+
+          return `
             <div class="leader-card">
-              <img src="${l.photoUrl}" alt="${l.name}" class="leader-card-img">
+              ${photoHtml}
               <div class="leader-card-body">
                 <div>
-                  <span class="badge badge-light">${l.position}</span>
+                  <span class="badge badge-light">${l.position || 'Executive Officer'}</span>
                   <h3 style="font-size: 1.35rem; font-weight: 900; text-transform: uppercase; margin-top: 0.5rem;">${l.name}</h3>
-                  <p style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: var(--color-accent-dark);">${l.department}</p>
+                  <p style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: var(--color-accent-dark);">${l.department || 'ECE'}</p>
                 </div>
-                <p style="font-size: 0.8rem; color: var(--color-text-muted); line-height: 1.5;">${l.bio}</p>
+                <p style="font-size: 0.8rem; color: var(--color-text-muted); line-height: 1.5;">${l.bio || ''}</p>
                 <div style="border-top: 1px solid var(--color-border-subtle); padding-top: 0.75rem; font-size: 0.75rem; color: var(--color-text-dim); display: flex; flex-direction: column; gap: 0.35rem;">
-                  <div><strong>Email:</strong> ${l.email}</div>
-                  <div><strong>Phone:</strong> ${l.phone}</div>
+                  <div><strong>Email:</strong> ${l.email || 'leader@srmist.edu.in'}</div>
+                  <div><strong>Phone:</strong> ${l.phone || '+91 98765 43210'}</div>
                 </div>
               </div>
             </div>
-          `).join('');
+          `;
+        }).join('');
+      }
+
+      async function refreshLeadership() {
+        try {
+          const liveLeadership = await ApiService.getAuthority();
+          if (liveLeadership && liveLeadership.length > 0) {
+            renderLeadershipRoster(liveLeadership);
+          }
+        } catch (err) {
+          console.warn('Error refreshing live leadership roster:', err);
         }
+      }
+
+      document.addEventListener('DOMContentLoaded', async () => {
+        // Initial render with fallback immediately
+        renderLeadershipRoster(initialLeadership);
+
+        // Fetch live database leadership from central backend
+        await refreshLeadership();
+
+        // Refresh on window focus so switching tabs/devices updates instantly
+        window.addEventListener('focus', () => {
+          refreshLeadership();
+        });
 
         // Load Teams
         const teams = StorageService.getTeams();

@@ -170,6 +170,7 @@
 
     <!-- Scripts -->
     <script src="js/data.js"></script>
+    <script src="js/api.js"></script>
     <script src="js/storage.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/main.js"></script>
@@ -224,13 +225,25 @@
           `;
         }
 
+        function getInitials(name) {
+          if (!name) return 'ER';
+          const parts = name.trim().split(/\s+/);
+          if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+          return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+        }
+
         // Head Section
         const headContainer = document.getElementById('team-head-container');
         if (headContainer) {
           if (head) {
+            const hasHeadPhoto = !!(head.photoUrl && typeof head.photoUrl === 'string' && head.photoUrl.trim());
+            const headThumbHtml = hasHeadPhoto
+              ? `<img src="${head.photoUrl}" alt="${head.name}" style="width: 8rem; height: 8rem; border-radius: var(--radius-md); object-fit: cover; border: 2px solid var(--color-primary-hover); flex-shrink: 0;">`
+              : `<div style="width: 8rem; height: 8rem; border-radius: var(--radius-md); background: var(--color-primary-dark); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 2rem; border: 2px solid var(--color-primary-hover); flex-shrink: 0;">${getInitials(head.name)}</div>`;
+
             headContainer.innerHTML = `
               <div class="card-panel" style="display: flex; flex-direction: column; gap: 1.5rem;" class="md-flex-row">
-                <img src="${head.photoUrl}" alt="${head.name}" style="width: 8rem; height: 8rem; border-radius: var(--radius-md); object-fit: cover; border: 2px solid var(--color-primary-hover); flex-shrink: 0;">
+                ${headThumbHtml}
                 <div style="display: flex; flex-direction: column; justify-content: space-between; gap: 1rem; flex: 1;">
                   <div>
                     <span class="badge badge-light">${head.position}</span>
@@ -262,17 +275,24 @@
         const membersGrid = document.getElementById('team-members-grid');
         if (membersGrid) {
           if (regularMembers.length > 0) {
-            membersGrid.innerHTML = regularMembers.map(m => `
-              <div class="card-panel" style="display: flex; align-items: flex-start; gap: 1rem;">
-                <img src="${m.photoUrl}" alt="${m.name}" style="width: 4rem; height: 4rem; border-radius: var(--radius-sm); object-fit: cover; border: 1px solid var(--color-primary-hover); flex-shrink: 0;">
-                <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                  <h4 style="font-size: 1rem; font-weight: 900; text-transform: uppercase;">${m.name}</h4>
-                  <p style="font-size: 0.65rem; font-weight: 900; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-primary-hover);">${m.position}</p>
-                  <p style="font-size: 0.75rem; color: var(--color-text-muted); font-weight: 600;">${m.department} • ${m.classYear}</p>
-                  <p style="font-size: 0.72rem; color: var(--color-text-dim);">${m.email}</p>
+            membersGrid.innerHTML = regularMembers.map(m => {
+              const hasMemPhoto = !!(m.photoUrl && typeof m.photoUrl === 'string' && m.photoUrl.trim());
+              const memThumbHtml = hasMemPhoto
+                ? `<img src="${m.photoUrl}" alt="${m.name}" style="width: 4rem; height: 4rem; border-radius: var(--radius-sm); object-fit: cover; border: 1px solid var(--color-primary-hover); flex-shrink: 0;">`
+                : `<div style="width: 4rem; height: 4rem; border-radius: var(--radius-sm); background: var(--color-primary-dark); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 1.1rem; border: 1px solid var(--color-primary-hover); flex-shrink: 0;">${getInitials(m.name)}</div>`;
+
+              return `
+                <div class="card-panel" style="display: flex; align-items: flex-start; gap: 1rem;">
+                  ${memThumbHtml}
+                  <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+                    <h4 style="font-size: 1rem; font-weight: 900; text-transform: uppercase;">${m.name}</h4>
+                    <p style="font-size: 0.65rem; font-weight: 900; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-primary-hover);">${m.position}</p>
+                    <p style="font-size: 0.75rem; color: var(--color-text-muted); font-weight: 600;">${m.department} • ${m.classYear}</p>
+                    <p style="font-size: 0.72rem; color: var(--color-text-dim);">${m.email}</p>
+                  </div>
                 </div>
-              </div>
-            `).join('');
+              `;
+            }).join('');
           } else {
             membersGrid.innerHTML = `
               <div class="card-panel" style="text-align: center; color: var(--color-text-dim); font-size: 0.85rem; grid-column: 1 / -1;">

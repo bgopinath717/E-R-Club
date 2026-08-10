@@ -76,6 +76,7 @@
 
     <!-- Scripts -->
     <script src="js/data.js"></script>
+    <script src="js/api.js"></script>
     <script src="js/storage.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/main.js"></script>
@@ -156,21 +157,36 @@
         }
       }
 
-      function setDashTab(tab) {
+      let liveLeadership = [];
+
+      function getInitials(name) {
+        if (!name) return 'ER';
+        const parts = name.trim().split(/\s+/);
+        if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+      }
+
+      async function setDashTab(tab) {
         currentTab = tab;
         document.querySelectorAll('.dashboard-nav-item').forEach(b => b.classList.remove('active'));
         const btn = document.getElementById(`tab-btn-${tab}`);
         if (btn) btn.classList.add('active');
-        renderCurrentTab();
+        await renderCurrentTab();
       }
 
-      function renderCurrentTab() {
+      async function renderCurrentTab() {
         const container = document.getElementById('dashboard-main-content');
         if (!container) return;
 
+        if (currentTab === 'leadership') {
+          container.innerHTML = '<div style="text-align: center; padding: 3rem; color: var(--color-text-dim);">Loading leadership records...</div>';
+          liveLeadership = await ApiService.getAuthority();
+          container.innerHTML = getLeadershipHtml();
+          return;
+        }
+
         switch (currentTab) {
           case 'overview': container.innerHTML = getOverviewHtml(); break;
-          case 'leadership': container.innerHTML = getLeadershipHtml(); break;
           case 'teams': container.innerHTML = getTeamsHtml(); break;
           case 'members': container.innerHTML = getMembersHtml(); break;
           case 'events': container.innerHTML = getEventsHtml(); break;
@@ -261,7 +277,7 @@
 
       // 2. Leadership
       function getLeadershipHtml() {
-        const leadership = StorageService.getLeadership();
+        const leadership = liveLeadership && liveLeadership.length > 0 ? liveLeadership : StorageService.getLeadership();
         return `
           <div style="display: flex; flex-direction: column; gap: 2rem;">
             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--color-border-subtle); padding-bottom: 1rem;">
@@ -285,29 +301,36 @@
                   </tr>
                 </thead>
                 <tbody>
-                  ${leadership.map(l => `
-                    <tr>
-                      <td><strong>#${l.order}</strong></td>
-                      <td>
-                        <div style="display: flex; align-items: center; gap: 0.75rem;">
-                          <img src="${l.photoUrl}" alt="${l.name}" style="width: 2.5rem; height: 2.5rem; border-radius: var(--radius-sm); object-fit: cover;">
-                          <div>
-                            <strong>${l.name}</strong>
-                            <div style="font-size: 0.7rem; color: var(--color-text-dim);">${l.classYear}</div>
+                  ${leadership.map(l => {
+                    const hasPhoto = !!(l.photoUrl && typeof l.photoUrl === 'string' && l.photoUrl.trim());
+                    const thumbHtml = hasPhoto
+                      ? `<img src="${l.photoUrl}" alt="${l.name}" style="width: 2.5rem; height: 2.5rem; border-radius: var(--radius-sm); object-fit: cover; border: 1px solid var(--color-border-light);">`
+                      : `<div style="width: 2.5rem; height: 2.5rem; border-radius: var(--radius-sm); background: var(--color-primary-dark); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 0.8rem;">${getInitials(l.name)}</div>`;
+
+                    return `
+                      <tr>
+                        <td><strong>#${l.order}</strong></td>
+                        <td>
+                          <div style="display: flex; align-items: center; gap: 0.75rem;">
+                            ${thumbHtml}
+                            <div>
+                              <strong>${l.name}</strong>
+                              <div style="font-size: 0.7rem; color: var(--color-text-dim);">${l.classYear || 'Final Year'}</div>
+                            </div>
                           </div>
-                        </div>
-                      </td>
-                      <td><span class="badge badge-light">${l.position}</span></td>
-                      <td>${l.department}</td>
-                      <td style="font-size: 0.75rem;">${l.email}<br>${l.phone}</td>
-                      <td style="text-align: right;">
-                        <div class="table-actions">
-                          <button onclick="openLeaderModal('${l.id}')" class="btn btn-secondary btn-sm" style="padding: 0.4rem 0.85rem;">Edit</button>
-                          <button onclick="deleteLeader('${l.id}', '${l.name}')" class="btn btn-danger btn-sm" style="padding: 0.4rem 0.85rem;">Delete</button>
-                        </div>
-                      </td>
-                    </tr>
-                  `).join('')}
+                        </td>
+                        <td><span class="badge badge-light">${l.position}</span></td>
+                        <td>${l.department}</td>
+                        <td style="font-size: 0.75rem;">${l.email}<br>${l.phone}</td>
+                        <td style="text-align: right;">
+                          <div class="table-actions">
+                            <button onclick="openLeaderModal('${l.id}')" class="btn btn-secondary btn-sm" style="padding: 0.4rem 0.85rem;">Edit</button>
+                            <button onclick="deleteLeader('${l.id}', '${l.name}')" class="btn btn-danger btn-sm" style="padding: 0.4rem 0.85rem;">Delete</button>
+                          </div>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
                 </tbody>
               </table>
             </div>
@@ -631,12 +654,13 @@
 
       // --- Modals and Handlers ---
       function openLeaderModal(leaderId = null) {
-        const leadership = StorageService.getLeadership();
+        const leadership = liveLeadership && liveLeadership.length > 0 ? liveLeadership : StorageService.getLeadership();
         const leader = leaderId ? leadership.find(l => l.id === leaderId) : null;
+        const hasPhoto = !!(leader && leader.photoUrl && typeof leader.photoUrl === 'string' && leader.photoUrl.trim());
         const overlay = document.getElementById('generic-modal-overlay');
 
         overlay.innerHTML = `
-          <div class="modal-box">
+          <div class="modal-box" style="max-width: 580px;">
             <div class="modal-header">
               <h3 style="font-size: 1.15rem; font-weight: 900; text-transform: uppercase;">${leader ? 'Edit Leadership Officer' : 'Add Leadership Officer'}</h3>
               <button onclick="closeGenericModal()" class="btn btn-secondary btn-sm" style="padding: 0.25rem;">X</button>
@@ -645,50 +669,94 @@
               <div class="modal-body" style="display: flex; flex-direction: column; gap: 1rem;">
                 <div class="form-group">
                   <label class="form-label">Full Name</label>
-                  <input type="text" id="lead-name" class="form-input" value="${leader ? leader.name : ''}" required>
+                  <input type="text" id="lead-name" class="form-input" value="${leader ? leader.name : ''}" placeholder="e.g. Saleinatrani" required>
                 </div>
+
                 <div class="form-row form-row-2">
                   <div class="form-group">
-                    <label class="form-label">Position</label>
-                    <input type="text" id="lead-pos" class="form-input" value="${leader ? leader.position : 'Executive Officer'}" required>
+                    <label class="form-label">Position / Designation</label>
+                    <input type="text" id="lead-pos" class="form-input" value="${leader ? leader.position : 'Executive Officer'}" placeholder="e.g. President" required>
                   </div>
                   <div class="form-group">
-                    <label class="form-label">Order</label>
+                    <label class="form-label">Order Priority</label>
                     <input type="number" id="lead-order" class="form-input" value="${leader ? leader.order : leadership.length + 1}" required>
                   </div>
                 </div>
+
+                <!-- Photo Management Area -->
                 <div class="form-group">
-                  <label class="form-label">Photo URL</label>
-                  <input type="url" id="lead-photo" class="form-input" value="${leader ? leader.photoUrl : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500&auto=format&fit=crop&q=80'}" required>
+                  <label class="form-label" style="display: flex; justify-content: space-between; align-items: center;">
+                    <span>Officer Profile Photo</span>
+                    <span id="photo-status-tag" class="badge ${hasPhoto ? 'badge-success' : 'badge-light'}">
+                      ${hasPhoto ? 'Photo Assigned' : 'No Photo (Default)'}
+                    </span>
+                  </label>
+
+                  <div id="photo-container-box" class="photo-manage-box ${hasPhoto ? 'has-photo' : ''}">
+                    <!-- Photo Preview Element -->
+                    <div id="photo-preview-wrap" style="${hasPhoto ? '' : 'display: none;'}">
+                      <img id="photo-preview-img" src="${hasPhoto ? leader.photoUrl : ''}" alt="Officer Preview" class="photo-preview-img">
+                    </div>
+
+                    <!-- Empty State Placeholder -->
+                    <div id="photo-empty-wrap" style="${hasPhoto ? 'display: none;' : ''}">
+                      <div style="width: 3.5rem; height: 3.5rem; margin: 0 auto; border-radius: 50%; background: rgba(30, 62, 98, 0.1); display: flex; align-items: center; justify-content: center; color: var(--color-primary);">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                      </div>
+                      <p style="font-size: 0.75rem; color: var(--color-text-dim); margin-top: 0.4rem;">
+                        No photo assigned. Add a photo to showcase on the public leadership roster.
+                      </p>
+                    </div>
+
+                    <!-- Photo Management Buttons -->
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; align-items: center; margin-top: 0.25rem;">
+                      <button type="button" onclick="document.getElementById('lead-photo-file-input').click()" id="btn-upload-photo" class="btn btn-secondary btn-sm">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                        <span id="btn-upload-photo-text">${hasPhoto ? 'Change Photo' : '+ Add Photo'}</span>
+                      </button>
+
+                      <button type="button" onclick="handleRemovePhotoInModal()" id="btn-remove-photo" class="btn btn-danger btn-sm" style="${hasPhoto ? '' : 'display: none;'}">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg>
+                        <span>Remove Photo</span>
+                      </button>
+                    </div>
+
+                    <input type="file" id="lead-photo-file-input" accept="image/png,image/jpeg,image/webp,image/jpg" style="display: none;" onchange="handleModalPhotoFile(event)">
+                    <input type="hidden" id="lead-photo-val" value="${hasPhoto ? leader.photoUrl : ''}">
+                  </div>
                 </div>
+
                 <div class="form-row form-row-2">
                   <div class="form-group">
                     <label class="form-label">Department</label>
-                    <input type="text" id="lead-dept" class="form-input" value="${leader ? leader.department : 'ECE'}" required>
+                    <input type="text" id="lead-dept" class="form-input" value="${leader ? leader.department : 'Electronics & Communication Engineering'}" required>
                   </div>
                   <div class="form-group">
                     <label class="form-label">Class Year</label>
                     <input type="text" id="lead-year" class="form-input" value="${leader ? leader.classYear : 'Final Year'}" required>
                   </div>
                 </div>
+
                 <div class="form-row form-row-2">
                   <div class="form-group">
-                    <label class="form-label">Email</label>
-                    <input type="email" id="lead-email" class="form-input" value="${leader ? leader.email : 'leader@srmist.edu.in'}" required>
+                    <label class="form-label">Email Address</label>
+                    <input type="email" id="lead-email" class="form-input" value="${leader ? leader.email : 'president.er@srmist.edu.in'}" required>
                   </div>
                   <div class="form-group">
-                    <label class="form-label">Phone</label>
+                    <label class="form-label">Phone Number</label>
                     <input type="text" id="lead-phone" class="form-input" value="${leader ? leader.phone : '+91 98765 43210'}" required>
                   </div>
                 </div>
+
                 <div class="form-group">
                   <label class="form-label">Short Biography</label>
                   <textarea id="lead-bio" class="form-textarea" rows="2">${leader ? leader.bio : ''}</textarea>
                 </div>
               </div>
+
               <div class="modal-footer">
                 <button type="button" onclick="closeGenericModal()" class="btn btn-secondary">Cancel</button>
-                <button type="submit" class="btn btn-primary">Save Officer</button>
+                <button type="submit" id="btn-save-leader-submit" class="btn btn-primary">Save Officer</button>
               </div>
             </form>
           </div>
@@ -696,33 +764,121 @@
         overlay.classList.add('active');
       }
 
-      function handleSaveLeader(e, leaderId) {
+      function handleModalPhotoFile(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+
+        if (file.size > 4 * 1024 * 1024) {
+          showToast('Image file too large. Please select an image under 4MB.', 'error');
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const base64Data = e.target.result;
+          const photoValInput = document.getElementById('lead-photo-val');
+          const previewImg = document.getElementById('photo-preview-img');
+          const previewWrap = document.getElementById('photo-preview-wrap');
+          const emptyWrap = document.getElementById('photo-empty-wrap');
+          const removeBtn = document.getElementById('btn-remove-photo');
+          const uploadBtnText = document.getElementById('btn-upload-photo-text');
+          const box = document.getElementById('photo-container-box');
+          const tag = document.getElementById('photo-status-tag');
+
+          if (photoValInput) photoValInput.value = base64Data;
+          if (previewImg) previewImg.src = base64Data;
+          if (previewWrap) previewWrap.style.display = 'block';
+          if (emptyWrap) emptyWrap.style.display = 'none';
+          if (removeBtn) removeBtn.style.display = 'inline-flex';
+          if (uploadBtnText) uploadBtnText.innerText = 'Change Photo';
+          if (box) box.classList.add('has-photo');
+          if (tag) {
+            tag.className = 'badge badge-success';
+            tag.innerText = 'Photo Ready to Save';
+          }
+          showToast('Photo selected. Click Save Officer to apply.');
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function handleRemovePhotoInModal() {
+        const photoValInput = document.getElementById('lead-photo-val');
+        const previewImg = document.getElementById('photo-preview-img');
+        const previewWrap = document.getElementById('photo-preview-wrap');
+        const emptyWrap = document.getElementById('photo-empty-wrap');
+        const removeBtn = document.getElementById('btn-remove-photo');
+        const uploadBtnText = document.getElementById('btn-upload-photo-text');
+        const box = document.getElementById('photo-container-box');
+        const tag = document.getElementById('photo-status-tag');
+        const fileInput = document.getElementById('lead-photo-file-input');
+
+        if (fileInput) fileInput.value = '';
+        if (photoValInput) photoValInput.value = '';
+        if (previewImg) previewImg.src = '';
+        if (previewWrap) previewWrap.style.display = 'none';
+        if (emptyWrap) emptyWrap.style.display = 'block';
+        if (removeBtn) removeBtn.style.display = 'none';
+        if (uploadBtnText) uploadBtnText.innerText = '+ Add Photo';
+        if (box) box.classList.remove('has-photo');
+        if (tag) {
+          tag.className = 'badge badge-light';
+          tag.innerText = 'No Photo (Default)';
+        }
+        showToast('Photo removed. Click Save Officer to apply.');
+      }
+
+      async function handleSaveLeader(e, leaderId) {
         e.preventDefault();
-        const user = AuthService.getCurrentUser();
+        const submitBtn = document.getElementById('btn-save-leader-submit');
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.innerText = 'Saving to Database...';
+        }
+
+        const photoVal = document.getElementById('lead-photo-val').value.trim() || null;
         const member = {
           id: leaderId || `lead-${Date.now()}`,
-          name: document.getElementById('lead-name').value,
-          position: document.getElementById('lead-pos').value,
-          order: parseInt(document.getElementById('lead-order').value, 10),
-          photoUrl: document.getElementById('lead-photo').value,
-          department: document.getElementById('lead-dept').value,
-          classYear: document.getElementById('lead-year').value,
-          email: document.getElementById('lead-email').value,
-          phone: document.getElementById('lead-phone').value,
-          bio: document.getElementById('lead-bio').value
+          name: document.getElementById('lead-name').value.trim(),
+          position: document.getElementById('lead-pos').value.trim(),
+          order: parseInt(document.getElementById('lead-order').value, 10) || 1,
+          photoUrl: photoVal,
+          department: document.getElementById('lead-dept').value.trim(),
+          classYear: document.getElementById('lead-year').value.trim(),
+          email: document.getElementById('lead-email').value.trim(),
+          phone: document.getElementById('lead-phone').value.trim(),
+          bio: document.getElementById('lead-bio').value.trim()
         };
 
-        StorageService.saveLeadership(member, user?.email);
-        closeGenericModal();
-        showToast('Leadership record saved');
-        renderCurrentTab();
+        const res = await ApiService.saveAuthority(member, AuthService.AUTHORITY_SECURITY_PIN);
+
+        if (res && res.success) {
+          closeGenericModal();
+          showToast('Information updated successfully.');
+          StorageService.addAuditLog(
+            leaderId ? 'Updated Leadership Member' : 'Added Leadership Member',
+            `${member.position}: ${member.name}`,
+            AuthService.getCurrentUser()?.email
+          );
+          await renderCurrentTab();
+        } else {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerText = 'Save Officer';
+          }
+          showToast('Update failed. Please try again.', 'error');
+        }
       }
 
       function deleteLeader(id, name) {
-        showConfirm('Delete Officer', `Are you sure you want to remove ${name}?`, () => {
-          StorageService.deleteLeadership(id, AuthService.getCurrentUser()?.email);
-          showToast('Officer removed');
-          renderCurrentTab();
+        showConfirm('Delete Officer', `Are you sure you want to remove ${name}?`, async () => {
+          const res = await ApiService.deleteAuthority(id, AuthService.AUTHORITY_SECURITY_PIN);
+          if (res && res.success) {
+            showToast('Information updated successfully.');
+            StorageService.addAuditLog('Deleted Leadership Member', name, AuthService.getCurrentUser()?.email);
+            await renderCurrentTab();
+          } else {
+            showToast('Update failed. Please try again.', 'error');
+          }
         });
       }
 
