@@ -190,7 +190,14 @@
           return 0;
         };
 
-        const sortedEvents = [...events].sort((a, b) => parseEventDate(a) - parseEventDate(b));
+        const sortedEvents = [...events].sort((a, b) => {
+          if (a.id && b.id && a.id.startsWith('event-') && b.id.startsWith('event-')) {
+            const numA = parseInt(a.id.replace('event-', ''), 10);
+            const numB = parseInt(b.id.replace('event-', ''), 10);
+            if (!isNaN(numA) && !isNaN(numB)) return numA - numB;
+          }
+          return parseEventDate(a) - parseEventDate(b);
+        });
         const track = document.getElementById('roadmap-timeline-track');
 
         if (track) {

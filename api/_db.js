@@ -25,42 +25,81 @@ const __dirname = path.dirname(__filename);
 const INITIAL_AUTHORITY_DATA = [
   {
     id: 'lead-1',
-    name: 'Dr. Arun Kumar',
-    position: 'President & Research Director',
+    name: 'Dr. Shree Rathna Lakshmi',
+    position: 'Head of the Department',
     department: 'Electronics & Communication Engineering',
-    classYear: 'Final Year',
-    email: 'president.er@srmist.edu.in',
-    phone: '+91 98840 99999',
-    bio: 'President of Embedded & Robotics Club (E&R Club), leading technical initiatives.',
+    classYear: 'Department Leadership',
+    email: 'hod.ece@srmist.edu.in',
+    phone: '+91 98840 00001',
+    bio: 'Head of the Department of Electronics and Communication Engineering at SRM IST Ramapuram, guiding and patronizing the Embedded & Robotics Club.',
     photoUrl: null,
     order: 1,
-    updatedAt: '2026-08-11T01:45:59.374Z'
+    updatedAt: '2026-08-11T22:50:00.000Z'
   },
   {
     id: 'lead-2',
-    name: 'Sujithkant',
-    position: 'Vice President',
-    department: 'Robotics Engineering',
-    classYear: 'Third Year',
-    email: 'vp.er@srmist.edu.in',
-    phone: '+91 98765 43211',
-    bio: 'Vice President of E&R Club, coordinating inter-team operations, technical workshops, and competitive robotics activities.',
+    name: 'Ribitha Elizabeth',
+    position: 'Faculty Coordinator',
+    department: 'Electronics & Communication Engineering',
+    classYear: 'Faculty Coordinator',
+    email: 'ribitha.e@srmist.edu.in',
+    phone: '+91 98840 00002',
+    bio: 'Faculty Coordinator for Embedded & Robotics Club, facilitating technical workshops, mentorship, and institutional operations.',
     photoUrl: null,
     order: 2,
-    updatedAt: '2026-08-11T01:02:34.931Z'
+    updatedAt: '2026-08-11T22:50:00.000Z'
   },
   {
     id: 'lead-3',
-    name: 'Aslin',
+    name: 'Sushmitha',
+    position: 'Faculty Coordinator',
+    department: 'Electronics & Communication Engineering',
+    classYear: 'Faculty Coordinator',
+    email: 'sushmitha@srmist.edu.in',
+    phone: '+91 98840 00003',
+    bio: 'Faculty Coordinator for Embedded & Robotics Club, guiding student hardware projects, event execution, and skill development.',
+    photoUrl: null,
+    order: 3,
+    updatedAt: '2026-08-11T22:50:00.000Z'
+  },
+  {
+    id: 'lead-4',
+    name: 'Salai Nartrunai',
+    position: 'President',
+    department: 'Electronics & Communication Engineering',
+    classYear: 'Final Year',
+    email: 'president.er@srmist.edu.in',
+    phone: '+91 98765 43210',
+    bio: 'President of Embedded & Robotics Club, leading overall strategic direction, technical innovation, and inter-collegiate events.',
+    photoUrl: null,
+    order: 4,
+    updatedAt: '2026-08-11T22:50:00.000Z'
+  },
+  {
+    id: 'lead-5',
+    name: 'Sujitkanth',
+    position: 'Vice President',
+    department: 'Electronics & Communication Engineering',
+    classYear: 'Third Year',
+    email: 'vp.er@srmist.edu.in',
+    phone: '+91 98765 43211',
+    bio: 'Vice President of Embedded & Robotics Club, managing inter-team operations, hardware development, and competitive robotics activities.',
+    photoUrl: null,
+    order: 5,
+    updatedAt: '2026-08-11T22:50:00.000Z'
+  },
+  {
+    id: 'lead-6',
+    name: 'Acelin Devota',
     position: 'Secretary',
     department: 'Electronics & Communication Engineering',
     classYear: 'Academic 2026',
     email: 'secretary.er@srmist.edu.in',
     phone: '+91 98765 43212',
-    bio: 'Secretary of E&R Club, managing event documentation, institutional communications, and administrative execution.',
+    bio: 'Secretary of Embedded & Robotics Club, overseeing documentation, official communications, and administrative execution.',
     photoUrl: null,
-    order: 3,
-    updatedAt: '2026-08-11T00:58:55.493Z'
+    order: 6,
+    updatedAt: '2026-08-11T22:50:00.000Z'
   }
 ];
 
@@ -91,7 +130,7 @@ const INITIAL_TEAMS = [
   },
   {
     id: 'team-operations',
-    name: 'OPERATIONS TEAM',
+    name: 'OPERATIONS & EVENTS TEAM',
     description: 'Handles event planning, registrations, venue management, volunteer coordination, scheduling, and smooth execution.',
     responsibilities: [
       'Seamless event logistics & venue setup',
@@ -131,60 +170,60 @@ const INITIAL_TEAM_MEMBERS = [
   {
     id: 'tm-1',
     teamId: 'team-embedded',
-    name: 'Embedded Team Lead',
+    name: 'Sai Teja',
     position: 'Team Head',
-    photoUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=500&auto=format&fit=crop&q=80',
+    photoUrl: null,
     classYear: 'Final Year',
     department: 'ECE',
-    email: 'embedded.head@srmist.edu.in',
+    email: 'saiteja.embedded@srmist.edu.in',
     phone: '+91 98765 11001',
     isHead: true
   },
   {
     id: 'tm-2',
     teamId: 'team-robotics',
-    name: 'Robotics Team Lead',
+    name: 'Girishalli',
     position: 'Team Head',
-    photoUrl: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=500&auto=format&fit=crop&q=80',
+    photoUrl: null,
     classYear: 'Final Year',
     department: 'ECE',
-    email: 'robotics.head@srmist.edu.in',
+    email: 'girishalli.robotics@srmist.edu.in',
     phone: '+91 98765 11002',
     isHead: true
   },
   {
     id: 'tm-3',
     teamId: 'team-operations',
-    name: 'Operations Lead',
+    name: 'Manvitha',
     position: 'Team Head',
-    photoUrl: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=500&auto=format&fit=crop&q=80',
+    photoUrl: null,
     classYear: 'Third Year',
     department: 'ECE',
-    email: 'operations.head@srmist.edu.in',
+    email: 'manvitha.operations@srmist.edu.in',
     phone: '+91 98765 11003',
     isHead: true
   },
   {
     id: 'tm-4',
     teamId: 'team-media',
-    name: 'Media Lead',
+    name: 'Jeevanandham',
     position: 'Team Head',
-    photoUrl: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=500&auto=format&fit=crop&q=80',
+    photoUrl: null,
     classYear: 'Third Year',
     department: 'ECE',
-    email: 'media.head@srmist.edu.in',
+    email: 'jeevanandham.media@srmist.edu.in',
     phone: '+91 98765 11004',
     isHead: true
   },
   {
     id: 'tm-5',
     teamId: 'team-sponsorship',
-    name: 'Treasury Lead',
+    name: 'Jayanth',
     position: 'Team Head',
-    photoUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=500&auto=format&fit=crop&q=80',
+    photoUrl: null,
     classYear: 'Final Year',
     department: 'ECE',
-    email: 'treasury.head@srmist.edu.in',
+    email: 'jayanth.treasury@srmist.edu.in',
     phone: '+91 98765 11005',
     isHead: true
   }
@@ -213,10 +252,7 @@ const INITIAL_EVENTS = [
       'Focus on embedded smart traffic signals & automated congestion detection',
       'Certificate distribution and mentor guidance for winning concepts'
     ],
-    photos: [
-      'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=800&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1531482615713-2afd69097998?w=800&auto=format&fit=crop&q=80'
-    ]
+    photos: []
   },
   {
     id: 'event-2',
@@ -239,40 +275,255 @@ const INITIAL_EVENTS = [
       'Q&A session addressing hardware UI integration',
       'Comprehensive study materials and design kit links shared with attendees'
     ],
-    photos: [
-      'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=800&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1552664730-d307ca884978?w=800&auto=format&fit=crop&q=80'
-    ]
+    photos: []
   },
   {
     id: 'event-3',
-    name: 'EMBEDDED C & MICROCONTROLLER BOOTCAMP',
-    type: 'WORKSHOP',
+    name: 'CLUB INAUGURAL CEREMONY',
+    type: 'CEREMONY',
     date: '19 August 2026',
-    time: '12:40 PM – 1:30 PM',
-    venue: 'ECE Embedded Systems Lab',
+    time: '10:00 AM – 12:30 PM',
+    venue: 'Auditorium Hall',
     status: 'UPCOMING',
-    description: 'A practical hands-on workshop covering GPIO manipulation, timer interrupts, ADC sensor interfaces, and Embedded C programming fundamentals.',
+    description: 'Official grand inauguration ceremony of the Embedded & Robotics Club for academic year 2026, unveiling the annual roadmap and technical divisions.',
     objectives: [
-      'Understand ARM/AVR microcontroller architectures',
-      'Write bare-metal Embedded C programs for sensor integration',
-      'Hands-on debugging with logic analyzers & breadboards'
+      'Official release of the club charter and executive board introduction',
+      'Keynote address on modern embedded systems and robotics innovation',
+      'Unveiling of the year-long technical roadmap and competition schedule'
     ],
-    registrationLink: 'https://forms.gle/srm-er-bootcamp',
-    photos: [
-      'https://images.unsplash.com/photo-1518770660439-4636190af475?w=800&auto=format&fit=crop&q=80'
-    ]
+    highlights: [
+      'Presence of Department Head, Faculty Coordinators, and Distinguished Guests',
+      'Overview of hands-on project cohorts and hackathon incubation support'
+    ],
+    photos: []
   },
   {
     id: 'event-4',
-    name: 'AUTONOMOUS BOT ARENA 2026',
+    name: 'EMBEDDED SYSTEMS: FROM BASICS TO BUILD',
+    type: 'WORKSHOP',
+    date: '26 August 2026',
+    time: '12:40 PM – 1:30 PM',
+    venue: 'ECE Embedded Systems Lab',
+    status: 'UPCOMING',
+    description: 'Foundational workshop exploring microcontroller architectures, registers, GPIO configuration, and bare-metal Embedded C programming.',
+    objectives: [
+      'Understand ARM & AVR microcontroller architectures',
+      'Write bare-metal Embedded C programs for GPIO and timers',
+      'Hands-on debugging and breadboard circuit prototyping'
+    ],
+    highlights: [
+      'Live hardware kit demonstrations',
+      'Code templates provided for hands-on practice'
+    ],
+    photos: []
+  },
+  {
+    id: 'event-5',
+    name: 'ARDUINO & SENSOR INTERFACING WORKSHOP',
+    type: 'HANDS-ON WORKSHOP',
+    date: '09 September 2026',
+    time: '12:40 PM – 1:30 PM',
+    venue: 'ECE Hardware Lab',
+    status: 'UPCOMING',
+    description: 'Practical session interfacing ultrasonic, IR, DHT11 temperature/humidity sensors, and analog sensors with Arduino microcontrollers.',
+    objectives: [
+      'Master analog and digital sensor reading protocols (ADC, I2C, SPI)',
+      'Construct automated sensing circuits and calibrate thresholds',
+      'Implement real-time sensor data visualization'
+    ],
+    highlights: [
+      'Step-by-step breadboard interfacing with live sensor readouts'
+    ],
+    photos: []
+  },
+  {
+    id: 'event-6',
+    name: 'ROBOTICS FUNDAMENTALS & BOT BUILDING',
+    type: 'HANDS-ON WORKSHOP',
+    date: '23 September 2026',
+    time: '12:40 PM – 1:30 PM',
+    venue: 'Robotics Lab',
+    status: 'UPCOMING',
+    description: 'Comprehensive hands-on training on motor drivers (L298N/L293D), chassis assembly, differential drive kinematics, and robot building.',
+    objectives: [
+      'Assemble 2WD/4WD robotic chassis with DC geared motors',
+      'Control motor speed and direction using PWM and H-bridges',
+      'Program basic obstacle avoidance and line following logic'
+    ],
+    highlights: [
+      'Live bot testing on arena tracks'
+    ],
+    photos: []
+  },
+  {
+    id: 'event-7',
+    name: 'PCB DESIGN & CIRCUIT SIMULATION WORKSHOP',
+    type: 'WORKSHOP',
+    date: '07 October 2026',
+    time: '12:40 PM – 1:30 PM',
+    venue: 'CAD / Simulation Lab',
+    status: 'UPCOMING',
+    description: 'Schematic capture, component footprint assignment, PCB layout routing using KiCad/EasyEDA, and circuit simulation fundamentals.',
+    objectives: [
+      'Design clean electronic schematics and custom symbols',
+      'Route single and double-layer printed circuit boards',
+      'Generate Gerber files for industrial board fabrication'
+    ],
+    highlights: [
+      'Complete end-to-end walkthrough from schematic to manufactured PCB'
+    ],
+    photos: []
+  },
+  {
+    id: 'event-8',
+    name: 'AI MEETS EMBEDDED SYSTEMS',
+    type: 'SEMINAR & DEMO',
+    date: '21 October 2026',
+    time: '12:40 PM – 1:30 PM',
+    venue: 'Seminar Hall',
+    status: 'UPCOMING',
+    description: 'Introduction to TinyML, edge computing, computer vision with ESP32-CAM, and deploying lightweight AI models on microcontrollers.',
+    objectives: [
+      'Understand constraints of running machine learning models on microcontrollers',
+      'Deploy image classification and gesture recognition on ESP32-CAM',
+      'Explore real-world industrial Edge AI use cases'
+    ],
+    highlights: [
+      'Live computer vision edge inference demo'
+    ],
+    photos: []
+  },
+  {
+    id: 'event-9',
+    name: 'CIRCUIT DEBUGGING CHALLENGE',
     type: 'COMPETITION',
-    date: '02 September 2026',
-    time: '12:00 PM – 3:00 PM',
-    venue: 'SRM Ramapuram Auditorium',
-    status: 'LOCKED',
-    description: 'Annual line-follower and obstacle avoidance robotics showdown.',
-    unlockDate: '2026-08-25',
+    date: '04 November 2026',
+    time: '12:40 PM – 1:30 PM',
+    venue: 'Circuits Lab',
+    status: 'UPCOMING',
+    description: 'Fast-paced technical troubleshooting challenge to diagnose, rectify faulty circuits, analyze oscilloscope waveforms, and fix breadboard bugs.',
+    objectives: [
+      'Test circuit analysis speed and multimeter/oscilloscope diagnostic skills',
+      'Identify short circuits, bad solder joints, and incorrect logic levels',
+      'Compete against time in multi-round elimination stages'
+    ],
+    highlights: [
+      'Exciting cash prizes and recognition certificates for winners'
+    ],
+    photos: []
+  },
+  {
+    id: 'event-10',
+    name: 'ROBO RACE – BUILD, CODE & COMPETE',
+    type: 'ARENA COMPETITION',
+    date: '18 November 2026',
+    time: '11:00 AM – 2:00 PM',
+    venue: 'SRM Ramapuram Sports Arena',
+    status: 'UPCOMING',
+    description: 'High-octane autonomous and manual bot race through obstacle tracks, elevation ramps, sharp chicanes, and speed zones.',
+    objectives: [
+      'Test agility, motor torque tuning, and responsive control systems',
+      'Navigate intricate obstacle courses in minimum recorded lap time',
+      'Foster competitive spirit and team engineering excellence'
+    ],
+    highlights: [
+      'Custom championship arena track with automated lap timing'
+    ],
+    photos: []
+  },
+  {
+    id: 'event-11',
+    name: 'EMBEDDED CODING CHALLENGE',
+    type: 'HACKATHON',
+    date: '02 December 2026',
+    time: '12:40 PM – 1:30 PM',
+    venue: 'Computing Lab',
+    status: 'UPCOMING',
+    description: 'Time-bounded coding competition focusing on Embedded C algorithms, register bit-manipulation, interrupt handling, and real-time optimization.',
+    objectives: [
+      'Solve algorithmic challenges tailored for memory-constrained microcontrollers',
+      'Optimize execution cycles, timer interrupts, and state machine transitions',
+      'Benchmark code efficiency against automated test benches'
+    ],
+    highlights: [
+      'Leaderboard rankings and prizes for top coders'
+    ],
+    photos: []
+  },
+  {
+    id: 'event-12',
+    name: 'TECH TALK: CAREERS IN EMBEDDED & ROBOTICS',
+    type: 'GUEST LECTURE',
+    date: '16 December 2026',
+    time: '12:40 PM – 1:30 PM',
+    venue: 'Seminar Hall',
+    status: 'UPCOMING',
+    description: 'Industry expert session covering career pathways, interview preparation, core company expectations (Qualcomm, TI, Bosch, Intel), and research.',
+    objectives: [
+      'Understand core company recruiting patterns and skill benchmarks',
+      'Learn resume-building strategies for hardware engineering roles',
+      'Live Q&A with experienced industry leaders'
+    ],
+    highlights: [
+      'Career roadmap and recommended technical certifications shared'
+    ],
+    photos: []
+  },
+  {
+    id: 'event-13',
+    name: 'PAPER PRESENTATION',
+    type: 'SYMPOSIUM',
+    date: '06 January 2027',
+    time: '10:00 AM – 1:00 PM',
+    venue: 'Conference Hall',
+    status: 'UPCOMING',
+    description: 'Technical research paper presentation symposium on modern advancements in IoT, Automation, Embedded Systems, and Robotics.',
+    objectives: [
+      'Encourage technical writing, IEEE paper formatting, and research methodology',
+      'Present original research findings before an expert review panel',
+      'Receive constructive feedback for journal and conference publications'
+    ],
+    highlights: [
+      'Best paper awards and guidance for patent applications'
+    ],
+    photos: []
+  },
+  {
+    id: 'event-14',
+    name: 'MINI PROJECT EXPO',
+    type: 'EXHIBITION',
+    date: '20 January 2027',
+    time: '10:00 AM – 3:00 PM',
+    venue: 'ECE Department Foyer',
+    status: 'UPCOMING',
+    description: 'Grand showcase exhibition of student hardware prototypes, autonomous bots, IoT systems, and innovative capstone projects.',
+    objectives: [
+      'Display working hardware models built by club cohorts and student teams',
+      'Demonstrate practical real-world applications to faculty, peers, and industry guests',
+      'Evaluate projects based on innovation, design complexity, and execution'
+    ],
+    highlights: [
+      'Interactive project stalls and campus-wide voting for best project'
+    ],
+    photos: []
+  },
+  {
+    id: 'event-15',
+    name: 'E&R INNOVATION CHALLENGE',
+    type: 'GRAND FINALE HACKATHON',
+    date: '10 February 2027',
+    time: '9:00 AM – 4:00 PM',
+    venue: 'Auditorium Hall',
+    status: 'UPCOMING',
+    description: 'Flagship annual hardware hackathon solving real-world industrial and campus automation problem statements with awards and incubation support.',
+    objectives: [
+      '24-hour intense prototype building and hardware engineering marathon',
+      'Mentorship from faculty, startup founders, and senior club alumni',
+      'Grand finale pitch before eminent industrial judging panel'
+    ],
+    highlights: [
+      'Prestigious trophy, certificate distribution, and seed funding support for top innovations'
+    ],
     photos: []
   }
 ];
@@ -399,7 +650,7 @@ function ensureLocalDir() {
 }
 
 // Global Cloud KV / Upstash Redis support
-const CLOUD_SYNC_KEY = 'srm_er_club_full_db_v2';
+const CLOUD_SYNC_KEY = 'srm_er_club_full_db_v3';
 const CLOUD_SYNC_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || process.env.CENTRAL_DB_URL || null;
 const CLOUD_SYNC_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || process.env.CENTRAL_DB_TOKEN || null;
 

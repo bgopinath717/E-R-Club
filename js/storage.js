@@ -13,7 +13,8 @@ const STORAGE_KEYS = {
   MEDIA: 'er_club_media',
   AUDIT_LOGS: 'er_club_audit_logs',
   SETTINGS: 'er_club_settings',
-  TIMESTAMPS: 'er_club_entity_timestamps'
+  TIMESTAMPS: 'er_club_entity_timestamps',
+  SCHEMA_VERSION: 'er_club_schema_v3'
 };
 
 function getItem(key, defaultValue) {
@@ -49,27 +50,43 @@ let liveState = {
 const StorageService = {
   initStorage() {
     try {
-      if (!localStorage.getItem(STORAGE_KEYS.LEADERSHIP) && typeof initialLeadership !== 'undefined') {
-        setItem(STORAGE_KEYS.LEADERSHIP, initialLeadership);
+      const currentVersion = localStorage.getItem(STORAGE_KEYS.SCHEMA_VERSION);
+      const isUpgradeNeeded = currentVersion !== '3.0';
+
+      if (isUpgradeNeeded) {
+        // Upgrade to official default roster and roadmap
+        if (typeof initialLeadership !== 'undefined') setItem(STORAGE_KEYS.LEADERSHIP, initialLeadership);
+        if (typeof initialTeams !== 'undefined') setItem(STORAGE_KEYS.TEAMS, initialTeams);
+        if (typeof initialTeamMembers !== 'undefined') setItem(STORAGE_KEYS.TEAM_MEMBERS, initialTeamMembers);
+        if (typeof initialEvents !== 'undefined') setItem(STORAGE_KEYS.EVENTS, initialEvents);
+        if (typeof initialVisionMission !== 'undefined') setItem(STORAGE_KEYS.VISION_MISSION, initialVisionMission);
+        if (typeof initialMedia !== 'undefined') setItem(STORAGE_KEYS.MEDIA, initialMedia);
+        if (typeof initialSettings !== 'undefined') setItem(STORAGE_KEYS.SETTINGS, initialSettings);
+        localStorage.setItem(STORAGE_KEYS.SCHEMA_VERSION, '3.0');
+      } else {
+        if (!localStorage.getItem(STORAGE_KEYS.LEADERSHIP) && typeof initialLeadership !== 'undefined') {
+          setItem(STORAGE_KEYS.LEADERSHIP, initialLeadership);
+        }
+        if (!localStorage.getItem(STORAGE_KEYS.TEAMS) && typeof initialTeams !== 'undefined') {
+          setItem(STORAGE_KEYS.TEAMS, initialTeams);
+        }
+        if (!localStorage.getItem(STORAGE_KEYS.TEAM_MEMBERS) && typeof initialTeamMembers !== 'undefined') {
+          setItem(STORAGE_KEYS.TEAM_MEMBERS, initialTeamMembers);
+        }
+        if (!localStorage.getItem(STORAGE_KEYS.EVENTS) && typeof initialEvents !== 'undefined') {
+          setItem(STORAGE_KEYS.EVENTS, initialEvents);
+        }
+        if (!localStorage.getItem(STORAGE_KEYS.VISION_MISSION) && typeof initialVisionMission !== 'undefined') {
+          setItem(STORAGE_KEYS.VISION_MISSION, initialVisionMission);
+        }
+        if (!localStorage.getItem(STORAGE_KEYS.MEDIA) && typeof initialMedia !== 'undefined') {
+          setItem(STORAGE_KEYS.MEDIA, initialMedia);
+        }
+        if (!localStorage.getItem(STORAGE_KEYS.SETTINGS) && typeof initialSettings !== 'undefined') {
+          setItem(STORAGE_KEYS.SETTINGS, initialSettings);
+        }
       }
-      if (!localStorage.getItem(STORAGE_KEYS.TEAMS) && typeof initialTeams !== 'undefined') {
-        setItem(STORAGE_KEYS.TEAMS, initialTeams);
-      }
-      if (!localStorage.getItem(STORAGE_KEYS.TEAM_MEMBERS) && typeof initialTeamMembers !== 'undefined') {
-        setItem(STORAGE_KEYS.TEAM_MEMBERS, initialTeamMembers);
-      }
-      if (!localStorage.getItem(STORAGE_KEYS.EVENTS) && typeof initialEvents !== 'undefined') {
-        setItem(STORAGE_KEYS.EVENTS, initialEvents);
-      }
-      if (!localStorage.getItem(STORAGE_KEYS.VISION_MISSION) && typeof initialVisionMission !== 'undefined') {
-        setItem(STORAGE_KEYS.VISION_MISSION, initialVisionMission);
-      }
-      if (!localStorage.getItem(STORAGE_KEYS.MEDIA) && typeof initialMedia !== 'undefined') {
-        setItem(STORAGE_KEYS.MEDIA, initialMedia);
-      }
-      if (!localStorage.getItem(STORAGE_KEYS.SETTINGS) && typeof initialSettings !== 'undefined') {
-        setItem(STORAGE_KEYS.SETTINGS, initialSettings);
-      }
+
       if (!localStorage.getItem(STORAGE_KEYS.AUDIT_LOGS)) {
         setItem(STORAGE_KEYS.AUDIT_LOGS, [
           {
@@ -78,7 +95,7 @@ const StorageService = {
             affectedItem: 'E&R Club Database',
             timestamp: new Date().toISOString(),
             authorityEmail: 'system@srmist.edu.in',
-            details: 'Initial setup of SRM Ramapuram Embedded & Robotics Club portal.'
+            details: 'Initial setup of SRM Ramapuram Embedded & Robotics Club official default roster and 15-event session roadmap.'
           }
         ]);
       }
