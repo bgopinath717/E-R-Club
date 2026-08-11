@@ -47,38 +47,42 @@ let liveState = {
 
 const StorageService = {
   initStorage() {
-    if (!localStorage.getItem(STORAGE_KEYS.LEADERSHIP) && typeof initialLeadership !== 'undefined') {
-      setItem(STORAGE_KEYS.LEADERSHIP, initialLeadership);
-    }
-    if (!localStorage.getItem(STORAGE_KEYS.TEAMS) && typeof initialTeams !== 'undefined') {
-      setItem(STORAGE_KEYS.TEAMS, initialTeams);
-    }
-    if (!localStorage.getItem(STORAGE_KEYS.TEAM_MEMBERS) && typeof initialTeamMembers !== 'undefined') {
-      setItem(STORAGE_KEYS.TEAM_MEMBERS, initialTeamMembers);
-    }
-    if (!localStorage.getItem(STORAGE_KEYS.EVENTS) && typeof initialEvents !== 'undefined') {
-      setItem(STORAGE_KEYS.EVENTS, initialEvents);
-    }
-    if (!localStorage.getItem(STORAGE_KEYS.VISION_MISSION) && typeof initialVisionMission !== 'undefined') {
-      setItem(STORAGE_KEYS.VISION_MISSION, initialVisionMission);
-    }
-    if (!localStorage.getItem(STORAGE_KEYS.MEDIA) && typeof initialMedia !== 'undefined') {
-      setItem(STORAGE_KEYS.MEDIA, initialMedia);
-    }
-    if (!localStorage.getItem(STORAGE_KEYS.SETTINGS) && typeof initialSettings !== 'undefined') {
-      setItem(STORAGE_KEYS.SETTINGS, initialSettings);
-    }
-    if (!localStorage.getItem(STORAGE_KEYS.AUDIT_LOGS)) {
-      setItem(STORAGE_KEYS.AUDIT_LOGS, [
-        {
-          id: 'log-1',
-          action: 'System Initialization',
-          affectedItem: 'E&R Club Database',
-          timestamp: new Date().toISOString(),
-          authorityEmail: 'system@srmist.edu.in',
-          details: 'Initial setup of SRM Ramapuram Embedded & Robotics Club portal.'
-        }
-      ]);
+    try {
+      if (!localStorage.getItem(STORAGE_KEYS.LEADERSHIP) && typeof initialLeadership !== 'undefined') {
+        setItem(STORAGE_KEYS.LEADERSHIP, initialLeadership);
+      }
+      if (!localStorage.getItem(STORAGE_KEYS.TEAMS) && typeof initialTeams !== 'undefined') {
+        setItem(STORAGE_KEYS.TEAMS, initialTeams);
+      }
+      if (!localStorage.getItem(STORAGE_KEYS.TEAM_MEMBERS) && typeof initialTeamMembers !== 'undefined') {
+        setItem(STORAGE_KEYS.TEAM_MEMBERS, initialTeamMembers);
+      }
+      if (!localStorage.getItem(STORAGE_KEYS.EVENTS) && typeof initialEvents !== 'undefined') {
+        setItem(STORAGE_KEYS.EVENTS, initialEvents);
+      }
+      if (!localStorage.getItem(STORAGE_KEYS.VISION_MISSION) && typeof initialVisionMission !== 'undefined') {
+        setItem(STORAGE_KEYS.VISION_MISSION, initialVisionMission);
+      }
+      if (!localStorage.getItem(STORAGE_KEYS.MEDIA) && typeof initialMedia !== 'undefined') {
+        setItem(STORAGE_KEYS.MEDIA, initialMedia);
+      }
+      if (!localStorage.getItem(STORAGE_KEYS.SETTINGS) && typeof initialSettings !== 'undefined') {
+        setItem(STORAGE_KEYS.SETTINGS, initialSettings);
+      }
+      if (!localStorage.getItem(STORAGE_KEYS.AUDIT_LOGS)) {
+        setItem(STORAGE_KEYS.AUDIT_LOGS, [
+          {
+            id: 'log-1',
+            action: 'System Initialization',
+            affectedItem: 'E&R Club Database',
+            timestamp: new Date().toISOString(),
+            authorityEmail: 'system@srmist.edu.in',
+            details: 'Initial setup of SRM Ramapuram Embedded & Robotics Club portal.'
+          }
+        ]);
+      }
+    } catch (err) {
+      console.warn('Storage initialization warning:', err);
     }
   },
 

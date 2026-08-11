@@ -21,42 +21,42 @@ import { broadcastRealtimeEvent } from './_realtime.js';
 const INITIAL_AUTHORITY_DATA = [
   {
     id: 'lead-1',
-    name: 'Saleinatrani',
-    position: 'President',
+    name: 'Dr. Arun Kumar',
+    position: 'President & Research Director',
     department: 'Electronics & Communication Engineering',
     classYear: 'Final Year',
     email: 'president.er@srmist.edu.in',
-    phone: '+91 98765 43210',
-    bio: 'President of Embedded & Robotics Club (E&R Club), leading technical initiatives, student innovation, and hardware prototyping.',
+    phone: '+91 98840 99999',
+    bio: 'President of Embedded & Robotics Club (E&R Club), leading technical initiatives.',
     photoUrl: null,
     order: 1,
-    updatedAt: '2026-08-10T12:00:00.000Z'
+    updatedAt: '2026-08-11T01:45:59.374Z'
   },
   {
     id: 'lead-2',
     name: 'Sujithkant',
     position: 'Vice President',
-    department: 'Electronics & Communication Engineering',
+    department: 'Robotics Engineering',
     classYear: 'Third Year',
     email: 'vp.er@srmist.edu.in',
     phone: '+91 98765 43211',
     bio: 'Vice President of E&R Club, coordinating inter-team operations, technical workshops, and competitive robotics activities.',
     photoUrl: null,
     order: 2,
-    updatedAt: '2026-08-10T12:00:00.000Z'
+    updatedAt: '2026-08-11T01:02:34.931Z'
   },
   {
     id: 'lead-3',
     name: 'Aslin',
     position: 'Secretary',
     department: 'Electronics & Communication Engineering',
-    classYear: 'Third Year',
+    classYear: 'Academic 2026',
     email: 'secretary.er@srmist.edu.in',
     phone: '+91 98765 43212',
     bio: 'Secretary of E&R Club, managing event documentation, institutional communications, and administrative execution.',
     photoUrl: null,
     order: 3,
-    updatedAt: '2026-08-10T12:00:00.000Z'
+    updatedAt: '2026-08-11T00:58:55.493Z'
   }
 ];
 

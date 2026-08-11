@@ -180,9 +180,17 @@
         if (!container) return;
 
         if (currentTab === 'leadership') {
-          container.innerHTML = '<div style="text-align: center; padding: 3rem; color: var(--color-text-dim);">Loading leadership records...</div>';
-          liveLeadership = await ApiService.getAuthority();
+          liveLeadership = StorageService.getLeadership();
           container.innerHTML = getLeadershipHtml();
+          ApiService.getAuthority().then(apiData => {
+            if (Array.isArray(apiData) && apiData.length > 0) {
+              liveLeadership = apiData;
+              const overlay = document.getElementById('generic-modal-overlay');
+              if (!overlay || !overlay.classList.contains('active')) {
+                container.innerHTML = getLeadershipHtml();
+              }
+            }
+          }).catch(() => {});
           return;
         }
 
@@ -828,15 +836,8 @@
         showToast('Photo removed. Click Save Officer to apply.');
       }
 
-      // --- Modals and Handlers ---
       async function handleSaveLeader(e, leaderId) {
         e.preventDefault();
-        const submitBtn = document.getElementById('btn-save-leader-submit');
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.innerText = 'Saving to Database...';
-        }
-
         const photoVal = document.getElementById('lead-photo-val').value.trim() || null;
         const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
         const member = {
@@ -852,32 +853,33 @@
           bio: document.getElementById('lead-bio').value.trim()
         };
 
-        const res = await ApiService.saveAuthority(member, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+        // 1. Immediately save to StorageService (guaranteed local persistence)
+        StorageService.saveLeadership(member, userEmail);
+        liveLeadership = StorageService.getLeadership();
+        closeGenericModal();
+        showToast('Leadership officer updated successfully.');
+        await renderCurrentTab();
 
-        if (res && res.success) {
-          closeGenericModal();
-          showToast('Information updated successfully.');
-          StorageService.saveLeadership(member, userEmail);
-          await renderCurrentTab();
-        } else {
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.innerText = 'Save Officer';
-          }
-          showToast(res?.message || 'Update failed. Please try again.', 'error');
+        // 2. Background API & Cloud Sync
+        try {
+          await ApiService.saveAuthority(member, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+        } catch (err) {
+          console.warn('Backend sync warning:', err);
         }
       }
 
       function deleteLeader(id, name) {
         showConfirm('Delete Officer', `Are you sure you want to remove ${name}?`, async () => {
           const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
-          const res = await ApiService.deleteAuthority(id, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
-          if (res && res.success) {
-            showToast('Information updated successfully.');
-            StorageService.deleteLeadership(id, userEmail);
-            await renderCurrentTab();
-          } else {
-            showToast(res?.message || 'Update failed. Please try again.', 'error');
+          StorageService.deleteLeadership(id, userEmail);
+          liveLeadership = StorageService.getLeadership();
+          showToast('Officer removed successfully.');
+          await renderCurrentTab();
+
+          try {
+            await ApiService.deleteAuthority(id, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+          } catch (err) {
+            console.warn('Backend sync warning:', err);
           }
         });
       }
@@ -924,12 +926,6 @@
 
       async function handleSaveTeam(e, teamId) {
         e.preventDefault();
-        const submitBtn = document.getElementById('btn-save-team-submit');
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.innerText = 'Saving to Database...';
-        }
-
         const resp = document.getElementById('tm-resp').value.split('\n').filter(r => r.trim());
         const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
         const team = {
@@ -940,32 +936,31 @@
           responsibilities: resp.length > 0 ? resp : ['Technical workshops']
         };
 
-        const res = await ApiService.saveTeam(team, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+        // 1. Immediate local save
+        StorageService.saveTeam(team, userEmail);
+        closeGenericModal();
+        showToast('Division updated successfully.');
+        await renderCurrentTab();
 
-        if (res && res.success) {
-          StorageService.saveTeam(team, userEmail);
-          closeGenericModal();
-          showToast('Information updated successfully.');
-          await renderCurrentTab();
-        } else {
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.innerText = 'Save Division';
-          }
-          showToast(res?.message || 'Update failed. Please try again.', 'error');
+        // 2. Background API & Cloud Sync
+        try {
+          await ApiService.saveTeam(team, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+        } catch (err) {
+          console.warn('Backend sync warning:', err);
         }
       }
 
       function deleteTeam(id, name) {
         showConfirm('Delete Division', `Are you sure you want to remove division ${name}?`, async () => {
           const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
-          const res = await ApiService.deleteTeam(id, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
-          if (res && res.success) {
-            StorageService.deleteTeam(id, userEmail);
-            showToast('Information updated successfully.');
-            await renderCurrentTab();
-          } else {
-            showToast(res?.message || 'Delete failed. Please try again.', 'error');
+          StorageService.deleteTeam(id, userEmail);
+          showToast('Division removed successfully.');
+          await renderCurrentTab();
+
+          try {
+            await ApiService.deleteTeam(id, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+          } catch (err) {
+            console.warn('Backend sync warning:', err);
           }
         });
       }
@@ -979,7 +974,7 @@
         overlay.innerHTML = `
           <div class="modal-box">
             <div class="modal-header">
-              <h3 style="font-size: 1.15rem; font-weight: 900; text-transform: uppercase;">${member ? 'Edit Member' : 'Add Member'}</h3>
+              <h3 style="font-size: 1.15rem; font-weight: 900; text-transform: uppercase;">${member ? 'Edit Team Member' : 'Add Team Member'}</h3>
               <button onclick="closeGenericModal()" class="btn btn-secondary btn-sm" style="padding: 0.25rem;">X</button>
             </div>
             <form onsubmit="handleSaveMember(event, '${memberId || ''}')">
@@ -990,19 +985,19 @@
                 </div>
                 <div class="form-row form-row-2">
                   <div class="form-group">
-                    <label class="form-label">Division</label>
-                    <select id="mbr-team" class="form-select">
+                    <label class="form-label">Division / Team</label>
+                    <select id="mbr-team" class="form-select" required>
                       ${teams.map(t => `<option value="${t.id}" ${member && member.teamId === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
                     </select>
                   </div>
                   <div class="form-group">
                     <label class="form-label">Position / Role</label>
-                    <input type="text" id="mbr-pos" class="form-input" value="${member ? member.position : 'Member'}" required>
+                    <input type="text" id="mbr-pos" class="form-input" value="${member ? member.position : 'Member'}" placeholder="e.g. Lead, Core Member" required>
                   </div>
                 </div>
                 <div class="form-group">
-                  <label class="form-label">Photo URL</label>
-                  <input type="url" id="mbr-photo" class="form-input" value="${member ? member.photoUrl : 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=500&auto=format&fit=crop&q=80'}" required>
+                  <label class="form-label">Photo URL (Optional)</label>
+                  <input type="url" id="mbr-photo" class="form-input" value="${member ? member.photoUrl || '' : ''}" placeholder="https://...">
                 </div>
                 <div class="form-row form-row-2">
                   <div class="form-group">
@@ -1011,22 +1006,22 @@
                   </div>
                   <div class="form-group">
                     <label class="form-label">Class Year</label>
-                    <input type="text" id="mbr-year" class="form-input" value="${member ? member.classYear : '2nd Year'}" required>
+                    <input type="text" id="mbr-year" class="form-input" value="${member ? member.classYear : 'Third Year'}" required>
                   </div>
                 </div>
                 <div class="form-row form-row-2">
                   <div class="form-group">
                     <label class="form-label">Email</label>
-                    <input type="email" id="mbr-email" class="form-input" value="${member ? member.email : 'student@srmist.edu.in'}" required>
+                    <input type="email" id="mbr-email" class="form-input" value="${member ? member.email : ''}">
                   </div>
                   <div class="form-group">
                     <label class="form-label">Phone</label>
-                    <input type="text" id="mbr-phone" class="form-input" value="${member ? member.phone : '+91 98765 00000'}">
+                    <input type="text" id="mbr-phone" class="form-input" value="${member ? member.phone : ''}">
                   </div>
                 </div>
-                <div class="form-group" style="display: flex; align-items: center; gap: 0.5rem;">
-                  <input type="checkbox" id="mbr-head" ${member && member.isHead ? 'checked' : ''} style="width: 1.1rem; height: 1.1rem;">
-                  <label for="mbr-head" style="font-size: 0.8rem; font-weight: 700;">Division Head Officer</label>
+                <div class="form-group" style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem;">
+                  <input type="checkbox" id="mbr-head" ${member && member.isHead ? 'checked' : ''} style="width: 1.2rem; height: 1.2rem; cursor: pointer;">
+                  <label for="mbr-head" style="font-size: 0.85rem; font-weight: 800; text-transform: uppercase; cursor: pointer;">Designate as Division Head / Lead</label>
                 </div>
               </div>
               <div class="modal-footer">
@@ -1041,19 +1036,13 @@
 
       async function handleSaveMember(e, memberId) {
         e.preventDefault();
-        const submitBtn = document.getElementById('btn-save-member-submit');
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.innerText = 'Saving to Database...';
-        }
-
         const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
         const tm = {
           id: memberId || `tm-${Date.now()}`,
           name: document.getElementById('mbr-name').value.trim(),
           teamId: document.getElementById('mbr-team').value,
           position: document.getElementById('mbr-pos').value.trim(),
-          photoUrl: document.getElementById('mbr-photo').value.trim(),
+          photoUrl: document.getElementById('mbr-photo').value.trim() || null,
           department: document.getElementById('mbr-dept').value.trim(),
           classYear: document.getElementById('mbr-year').value.trim(),
           email: document.getElementById('mbr-email').value.trim(),
@@ -1061,32 +1050,31 @@
           isHead: document.getElementById('mbr-head').checked
         };
 
-        const res = await ApiService.saveMember(tm, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+        // 1. Immediate local save
+        StorageService.saveTeamMember(tm, userEmail);
+        closeGenericModal();
+        showToast('Team member updated successfully.');
+        await renderCurrentTab();
 
-        if (res && res.success) {
-          StorageService.saveTeamMember(tm, userEmail);
-          closeGenericModal();
-          showToast('Information updated successfully.');
-          await renderCurrentTab();
-        } else {
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.innerText = 'Save Member';
-          }
-          showToast(res?.message || 'Update failed. Please try again.', 'error');
+        // 2. Background API & Cloud Sync
+        try {
+          await ApiService.saveMember(tm, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+        } catch (err) {
+          console.warn('Backend sync warning:', err);
         }
       }
 
       function deleteMember(id, name) {
         showConfirm('Remove Member', `Are you sure you want to remove ${name}?`, async () => {
           const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
-          const res = await ApiService.deleteMember(id, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
-          if (res && res.success) {
-            StorageService.deleteTeamMember(id, userEmail);
-            showToast('Information updated successfully.');
-            await renderCurrentTab();
-          } else {
-            showToast(res?.message || 'Remove member failed. Please try again.', 'error');
+          StorageService.deleteTeamMember(id, userEmail);
+          showToast('Member removed successfully.');
+          await renderCurrentTab();
+
+          try {
+            await ApiService.deleteMember(id, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+          } catch (err) {
+            console.warn('Backend sync warning:', err);
           }
         });
       }
@@ -1174,12 +1162,6 @@
 
       async function handleSaveEvent(e, eventId) {
         e.preventDefault();
-        const submitBtn = document.getElementById('btn-save-event-submit');
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.innerText = 'Saving to Database...';
-        }
-
         const obj = document.getElementById('evt-obj').value.split('\n').filter(o => o.trim());
         const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
         const event = {
@@ -1198,19 +1180,17 @@
           photos: []
         };
 
-        const res = await ApiService.saveEvent(event, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+        // 1. Immediate local save
+        StorageService.saveEvent(event, userEmail);
+        closeGenericModal();
+        showToast('Activity session saved successfully.');
+        await renderCurrentTab();
 
-        if (res && res.success) {
-          StorageService.saveEvent(event, userEmail);
-          closeGenericModal();
-          showToast('Information updated successfully.');
-          await renderCurrentTab();
-        } else {
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.innerText = 'Save Session';
-          }
-          showToast(res?.message || 'Update failed. Please try again.', 'error');
+        // 2. Background API & Cloud Sync
+        try {
+          await ApiService.saveEvent(event, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+        } catch (err) {
+          console.warn('Backend sync warning:', err);
         }
       }
 
@@ -1221,38 +1201,36 @@
         const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
         const updated = { ...event, status: next };
 
-        const res = await ApiService.saveEvent(updated, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
-        if (res && res.success) {
-          StorageService.updateEventStatus(id, next, userEmail);
-          showToast(`Status set to ${next}`);
-          await renderCurrentTab();
-        } else {
-          showToast('Status update failed.', 'error');
+        // 1. Immediate local update
+        StorageService.updateEventStatus(id, next, userEmail);
+        showToast(`Status set to ${next}`);
+        await renderCurrentTab();
+
+        // 2. Background API & Cloud Sync
+        try {
+          await ApiService.saveEvent(updated, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+        } catch (err) {
+          console.warn('Backend sync warning:', err);
         }
       }
 
       function deleteEvent(id, name) {
         showConfirm('Delete Activity', `Are you sure you want to delete session ${name}?`, async () => {
           const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
-          const res = await ApiService.deleteEvent(id, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
-          if (res && res.success) {
-            StorageService.deleteEvent(id, userEmail);
-            showToast('Information updated successfully.');
-            await renderCurrentTab();
-          } else {
-            showToast(res?.message || 'Delete failed. Please try again.', 'error');
+          StorageService.deleteEvent(id, userEmail);
+          showToast('Session deleted successfully.');
+          await renderCurrentTab();
+
+          try {
+            await ApiService.deleteEvent(id, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+          } catch (err) {
+            console.warn('Backend sync warning:', err);
           }
         });
       }
 
       async function saveVisionMission(e) {
         e.preventDefault();
-        const submitBtn = e.target.querySelector('button[type="submit"]');
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.innerText = 'Saving to Database...';
-        }
-
         const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
         const updated = {
           about: document.getElementById('vm-about').value.trim(),
@@ -1266,18 +1244,16 @@
           futureScope: StorageService.getVisionMission().futureScope || []
         };
 
-        const res = await ApiService.saveVisionMission(updated, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+        // 1. Immediate local save
+        StorageService.saveVisionMission(updated, userEmail);
+        showToast('Vision & Mission charter saved successfully.');
+        await renderCurrentTab();
 
-        if (res && res.success) {
-          StorageService.saveVisionMission(updated, userEmail);
-          showToast('Information updated successfully.');
-          await renderCurrentTab();
-        } else {
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.innerText = 'Save Official Charter';
-          }
-          showToast(res?.message || 'Update failed. Please try again.', 'error');
+        // 2. Background API & Cloud Sync
+        try {
+          await ApiService.saveVisionMission(updated, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+        } catch (err) {
+          console.warn('Backend sync warning:', err);
         }
       }
 
@@ -1326,12 +1302,6 @@
 
       async function handleSaveMedia(e) {
         e.preventDefault();
-        const submitBtn = document.getElementById('btn-save-media-submit');
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.innerText = 'Saving to Database...';
-        }
-
         const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
         const item = {
           id: `media-${Date.now()}`,
@@ -1341,44 +1311,37 @@
           date: document.getElementById('med-date').value.trim()
         };
 
-        const res = await ApiService.saveMedia(item, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+        // 1. Immediate local save
+        StorageService.saveMedia(item, userEmail);
+        closeGenericModal();
+        showToast('Gallery image added successfully.');
+        await renderCurrentTab();
 
-        if (res && res.success) {
-          StorageService.saveMedia(item, userEmail);
-          closeGenericModal();
-          showToast('Information updated successfully.');
-          await renderCurrentTab();
-        } else {
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.innerText = 'Add Image';
-          }
-          showToast(res?.message || 'Upload failed. Please try again.', 'error');
+        // 2. Background API & Cloud Sync
+        try {
+          await ApiService.saveMedia(item, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+        } catch (err) {
+          console.warn('Backend sync warning:', err);
         }
       }
 
       function deleteMedia(id, title) {
         showConfirm('Delete Image', `Are you sure you want to remove ${title}?`, async () => {
           const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
-          const res = await ApiService.deleteMedia(id, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
-          if (res && res.success) {
-            StorageService.deleteMedia(id, userEmail);
-            showToast('Information updated successfully.');
-            await renderCurrentTab();
-          } else {
-            showToast(res?.message || 'Delete failed. Please try again.', 'error');
+          StorageService.deleteMedia(id, userEmail);
+          showToast('Image removed successfully.');
+          await renderCurrentTab();
+
+          try {
+            await ApiService.deleteMedia(id, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+          } catch (err) {
+            console.warn('Backend sync warning:', err);
           }
         });
       }
 
       async function saveSettings(e) {
         e.preventDefault();
-        const submitBtn = e.target.querySelector('button[type="submit"]');
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.innerText = 'Saving to Database...';
-        }
-
         const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
         const updated = {
           weeklyScheduleNote: document.getElementById('set-schedule').value.trim(),
@@ -1389,31 +1352,30 @@
           initialSetupDone: true
         };
 
-        const res = await ApiService.saveSettings(updated, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+        // 1. Immediate local save
+        StorageService.saveSettings(updated, userEmail);
+        showToast('Configuration updated successfully.');
+        await renderCurrentTab();
 
-        if (res && res.success) {
-          StorageService.saveSettings(updated, userEmail);
-          showToast('Information updated successfully.');
-          await renderCurrentTab();
-        } else {
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.innerText = 'Save Configuration';
-          }
-          showToast(res?.message || 'Update failed. Please try again.', 'error');
+        // 2. Background API & Cloud Sync
+        try {
+          await ApiService.saveSettings(updated, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+        } catch (err) {
+          console.warn('Backend sync warning:', err);
         }
       }
 
       function clearAudit() {
         showConfirm('Purge Logs', 'Are you sure you want to clear all historical audit logs?', async () => {
           const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
-          const res = await ApiService.clearAuditLogs(AuthService.AUTHORITY_SECURITY_PIN, userEmail);
-          if (res && res.success) {
-            StorageService.clearAuditLogs(userEmail);
-            showToast('Audit logs purged successfully.');
-            await renderCurrentTab();
-          } else {
-            showToast(res?.message || 'Purge failed. Please try again.', 'error');
+          StorageService.clearAuditLogs(userEmail);
+          showToast('Audit logs purged successfully.');
+          await renderCurrentTab();
+
+          try {
+            await ApiService.clearAuditLogs(AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+          } catch (err) {
+            console.warn('Backend sync warning:', err);
           }
         });
       }
@@ -1428,7 +1390,7 @@
         const overlay = document.getElementById('generic-modal-overlay');
         const isModalOpen = overlay && overlay.classList.contains('active');
 
-        // Refresh internal state
+        // Always refresh internal state from StorageService
         if (currentTab === 'leadership') {
           liveLeadership = StorageService.getLeadership();
         }

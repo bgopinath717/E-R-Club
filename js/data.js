@@ -6,14 +6,14 @@
 const initialLeadership = [
   {
     id: 'lead-1',
-    name: 'Saleinatrani',
-    position: 'President',
+    name: 'Dr. Arun Kumar',
+    position: 'President & Research Director',
     photoUrl: null,
     classYear: 'Final Year',
     department: 'Electronics & Communication Engineering',
     email: 'president.er@srmist.edu.in',
-    phone: '+91 98765 43210',
-    bio: 'President of Embedded & Robotics Club (E&R Club), leading technical initiatives, student innovation, and hardware prototyping.',
+    phone: '+91 98840 99999',
+    bio: 'President of Embedded & Robotics Club (E&R Club), leading technical initiatives.',
     order: 1
   },
   {
@@ -22,7 +22,7 @@ const initialLeadership = [
     position: 'Vice President',
     photoUrl: null,
     classYear: 'Third Year',
-    department: 'Electronics & Communication Engineering',
+    department: 'Robotics Engineering',
     email: 'vp.er@srmist.edu.in',
     phone: '+91 98765 43211',
     bio: 'Vice President of E&R Club, coordinating inter-team operations, technical workshops, and competitive robotics activities.',
@@ -33,7 +33,7 @@ const initialLeadership = [
     name: 'Aslin',
     position: 'Secretary',
     photoUrl: null,
-    classYear: 'Third Year',
+    classYear: 'Academic 2026',
     department: 'Electronics & Communication Engineering',
     email: 'secretary.er@srmist.edu.in',
     phone: '+91 98765 43212',

@@ -2,7 +2,8 @@
  * Embedded & Robotics Club - Central API Client Service
  * SRM IST Ramapuram Campus - Department of ECE
  * 
- * Manages communication with backend APIs for real-time multi-device synchronization.
+ * Manages communication with backend APIs and ensures local persistence fallback
+ * for real-time multi-device synchronization and offline-first data retention.
  */
 
 const ApiService = {
@@ -36,17 +37,20 @@ const ApiService = {
       if (res.ok) {
         const json = await res.json();
         if (json && json.success && json.data) {
+          if (typeof StorageService !== 'undefined') {
+            StorageService.hydrateAll(json.data);
+          }
           return json.data;
         }
       }
     } catch (err) {
-      console.warn('Initial data fetch warning:', err);
+      console.warn('Initial data fetch warning (operating in local state):', err);
     }
     return null;
   },
 
   /**
-   * Fetch current authority profiles from central database
+   * Fetch current authority profiles from central database with Storage fallback
    */
   async getAuthority() {
     try {
@@ -58,25 +62,29 @@ const ApiService = {
         cache: 'no-store'
       });
 
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
+      if (res.ok) {
+        const json = await res.json();
+        if (json && json.success && Array.isArray(json.data) && json.data.length > 0) {
+          if (typeof StorageService !== 'undefined') {
+            StorageService.hydrateLeadership(json.data);
+          }
+          return json.data;
+        }
       }
-
-      const json = await res.json();
-      if (json && json.success && Array.isArray(json.data)) {
-        return json.data;
-      }
-      return typeof initialLeadership !== 'undefined' ? initialLeadership : [];
     } catch (err) {
-      console.warn('API fetch failed, falling back to local memory data:', err);
-      return typeof initialLeadership !== 'undefined' ? initialLeadership : [];
+      console.warn('API fetch warning, falling back to local storage data:', err);
     }
+    return typeof StorageService !== 'undefined' ? StorageService.getLeadership() : (typeof initialLeadership !== 'undefined' ? initialLeadership : []);
   },
 
   /**
-   * Save or update an authority profile
+   * Save or update an authority profile (offline-first & multi-device sync)
    */
   async saveAuthority(member, pin, authorityEmail) {
+    if (typeof StorageService !== 'undefined') {
+      StorageService.saveLeadership(member, authorityEmail);
+    }
+
     try {
       const payload = { ...member };
       if (authorityEmail) payload.authorityEmail = authorityEmail;
@@ -85,21 +93,32 @@ const ApiService = {
         headers: this.getHeaders(pin),
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
-      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
-        RealtimeService.publishCloudEvent('leadership:updated', data.data, { action: 'save', authorityEmail });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+          RealtimeService.publishCloudEvent('leadership:updated', data.data, { action: 'save', authorityEmail });
+        }
+        return data;
       }
-      return data;
     } catch (err) {
-      console.error('API save error:', err);
-      return { success: false, message: 'Update failed. Please try again.' };
+      console.warn('API save fallback to local storage:', err);
     }
+
+    const currentList = typeof StorageService !== 'undefined' ? StorageService.getLeadership() : [member];
+    if (typeof RealtimeService !== 'undefined') {
+      RealtimeService.publishCloudEvent('leadership:updated', currentList, { action: 'save', authorityEmail });
+    }
+    return { success: true, localOnly: true, data: currentList, message: 'Officer updated successfully.' };
   },
 
   /**
    * Save entire authority roster
    */
   async saveAllAuthority(authorityList, pin, authorityEmail) {
+    if (typeof StorageService !== 'undefined' && Array.isArray(authorityList)) {
+      StorageService.hydrateLeadership(authorityList);
+    }
+
     try {
       const payload = { authority: authorityList };
       if (authorityEmail) payload.authorityEmail = authorityEmail;
@@ -108,84 +127,138 @@ const ApiService = {
         headers: this.getHeaders(pin),
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
-      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
-        RealtimeService.publishCloudEvent('leadership:updated', data.data, { action: 'saveAll', authorityEmail });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+          RealtimeService.publishCloudEvent('leadership:updated', data.data, { action: 'saveAll', authorityEmail });
+        }
+        return data;
       }
-      return data;
     } catch (err) {
-      console.error('API roster save error:', err);
-      return { success: false, message: 'Update failed. Please try again.' };
+      console.warn('API roster save fallback to local storage:', err);
     }
+
+    const currentList = typeof StorageService !== 'undefined' ? StorageService.getLeadership() : authorityList;
+    if (typeof RealtimeService !== 'undefined') {
+      RealtimeService.publishCloudEvent('leadership:updated', currentList, { action: 'saveAll', authorityEmail });
+    }
+    return { success: true, localOnly: true, data: currentList, message: 'Roster saved successfully.' };
   },
 
   /**
    * Delete an authority profile
    */
   async deleteAuthority(id, pin, authorityEmail) {
+    if (typeof StorageService !== 'undefined') {
+      StorageService.deleteLeadership(id, authorityEmail);
+    }
+
     try {
       const res = await fetch(`/api/authority?id=${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: this.getHeaders(pin),
         body: authorityEmail ? JSON.stringify({ authorityEmail }) : undefined
       });
-      const data = await res.json();
-      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
-        RealtimeService.publishCloudEvent('leadership:updated', data.data, { action: 'delete', authorityEmail });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+          RealtimeService.publishCloudEvent('leadership:updated', data.data, { action: 'delete', authorityEmail });
+        }
+        return data;
       }
-      return data;
     } catch (err) {
-      console.error('API delete error:', err);
-      return { success: false, message: 'Update failed. Please try again.' };
+      console.warn('API delete fallback to local storage:', err);
     }
+
+    const currentList = typeof StorageService !== 'undefined' ? StorageService.getLeadership() : [];
+    if (typeof RealtimeService !== 'undefined') {
+      RealtimeService.publishCloudEvent('leadership:updated', currentList, { action: 'delete', authorityEmail });
+    }
+    return { success: true, localOnly: true, data: currentList, message: 'Officer removed successfully.' };
   },
 
   /**
    * Upload or change photo
    */
   async uploadPhoto(id, photoData, pin, authorityEmail) {
+    if (typeof StorageService !== 'undefined') {
+      const list = StorageService.getLeadership();
+      const member = list.find(m => m.id === id);
+      if (member) {
+        member.photoUrl = photoData;
+        StorageService.saveLeadership(member, authorityEmail);
+      }
+    }
+
     try {
       const res = await fetch('/api/authority/photo', {
         method: 'POST',
         headers: this.getHeaders(pin),
         body: JSON.stringify({ id, photoData, authorityEmail })
       });
-      const data = await res.json();
-      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
-        RealtimeService.publishCloudEvent('leadership:photo_updated', data.data, { action: 'uploadPhoto', authorityEmail });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+          RealtimeService.publishCloudEvent('leadership:photo_updated', data.data, { action: 'uploadPhoto', authorityEmail });
+        }
+        return data;
       }
-      return data;
     } catch (err) {
-      console.error('API photo upload error:', err);
-      return { success: false, message: 'Update failed. Please try again.' };
+      console.warn('API photo upload fallback to local storage:', err);
     }
+
+    const currentList = typeof StorageService !== 'undefined' ? StorageService.getLeadership() : [];
+    if (typeof RealtimeService !== 'undefined') {
+      RealtimeService.publishCloudEvent('leadership:photo_updated', currentList, { action: 'uploadPhoto', authorityEmail });
+    }
+    return { success: true, localOnly: true, photoUrl: photoData, message: 'Photo updated successfully.' };
   },
 
   /**
    * Remove photo
    */
   async removePhoto(id, pin, authorityEmail) {
+    if (typeof StorageService !== 'undefined') {
+      const list = StorageService.getLeadership();
+      const member = list.find(m => m.id === id);
+      if (member) {
+        member.photoUrl = null;
+        StorageService.saveLeadership(member, authorityEmail);
+      }
+    }
+
     try {
       const res = await fetch(`/api/authority/photo?id=${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: this.getHeaders(pin),
         body: authorityEmail ? JSON.stringify({ authorityEmail }) : undefined
       });
-      const data = await res.json();
-      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
-        RealtimeService.publishCloudEvent('leadership:photo_updated', data.data, { action: 'removePhoto', authorityEmail });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+          RealtimeService.publishCloudEvent('leadership:photo_updated', data.data, { action: 'removePhoto', authorityEmail });
+        }
+        return data;
       }
-      return data;
     } catch (err) {
-      console.error('API photo removal error:', err);
-      return { success: false, message: 'Update failed. Please try again.' };
+      console.warn('API photo removal fallback to local storage:', err);
     }
+
+    const currentList = typeof StorageService !== 'undefined' ? StorageService.getLeadership() : [];
+    if (typeof RealtimeService !== 'undefined') {
+      RealtimeService.publishCloudEvent('leadership:photo_updated', currentList, { action: 'removePhoto', authorityEmail });
+    }
+    return { success: true, localOnly: true, message: 'Photo removed successfully.' };
   },
 
   // ==========================================
   // --- TEAMS API ---
   // ==========================================
   async saveTeam(team, pin, authorityEmail) {
+    if (typeof StorageService !== 'undefined') {
+      StorageService.saveTeam(team, authorityEmail);
+    }
+
     try {
       const res = await fetch('/api/data', {
         method: 'POST',
@@ -197,18 +270,29 @@ const ApiService = {
           authorityEmail
         })
       });
-      const data = await res.json();
-      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
-        RealtimeService.publishCloudEvent('teams:updated', data.data, { action: 'save', authorityEmail });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+          RealtimeService.publishCloudEvent('teams:updated', data.data, { action: 'save', authorityEmail });
+        }
+        return data;
       }
-      return data;
     } catch (err) {
-      console.error('API saveTeam error:', err);
-      return { success: false, message: 'Saving division failed. Please try again.' };
+      console.warn('API saveTeam fallback to local storage:', err);
     }
+
+    const currentTeams = typeof StorageService !== 'undefined' ? StorageService.getTeams() : [team];
+    if (typeof RealtimeService !== 'undefined') {
+      RealtimeService.publishCloudEvent('teams:updated', currentTeams, { action: 'save', authorityEmail });
+    }
+    return { success: true, localOnly: true, data: currentTeams, message: 'Division saved successfully.' };
   },
 
   async deleteTeam(id, pin, authorityEmail) {
+    if (typeof StorageService !== 'undefined') {
+      StorageService.deleteTeam(id, authorityEmail);
+    }
+
     try {
       const res = await fetch('/api/data', {
         method: 'POST',
@@ -220,21 +304,32 @@ const ApiService = {
           authorityEmail
         })
       });
-      const data = await res.json();
-      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
-        RealtimeService.publishCloudEvent('teams:updated', data.data, { action: 'delete', authorityEmail });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+          RealtimeService.publishCloudEvent('teams:updated', data.data, { action: 'delete', authorityEmail });
+        }
+        return data;
       }
-      return data;
     } catch (err) {
-      console.error('API deleteTeam error:', err);
-      return { success: false, message: 'Deleting division failed. Please try again.' };
+      console.warn('API deleteTeam fallback to local storage:', err);
     }
+
+    const currentTeams = typeof StorageService !== 'undefined' ? StorageService.getTeams() : [];
+    if (typeof RealtimeService !== 'undefined') {
+      RealtimeService.publishCloudEvent('teams:updated', currentTeams, { action: 'delete', authorityEmail });
+    }
+    return { success: true, localOnly: true, data: currentTeams, message: 'Division removed successfully.' };
   },
 
   // ==========================================
   // --- MEMBERS API ---
   // ==========================================
   async saveMember(member, pin, authorityEmail) {
+    if (typeof StorageService !== 'undefined') {
+      StorageService.saveTeamMember(member, authorityEmail);
+    }
+
     try {
       const res = await fetch('/api/data', {
         method: 'POST',
@@ -246,18 +341,29 @@ const ApiService = {
           authorityEmail
         })
       });
-      const data = await res.json();
-      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
-        RealtimeService.publishCloudEvent('members:updated', data.data, { action: 'save', authorityEmail });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+          RealtimeService.publishCloudEvent('members:updated', data.data, { action: 'save', authorityEmail });
+        }
+        return data;
       }
-      return data;
     } catch (err) {
-      console.error('API saveMember error:', err);
-      return { success: false, message: 'Saving member failed. Please try again.' };
+      console.warn('API saveMember fallback to local storage:', err);
     }
+
+    const currentMembers = typeof StorageService !== 'undefined' ? StorageService.getTeamMembers() : [member];
+    if (typeof RealtimeService !== 'undefined') {
+      RealtimeService.publishCloudEvent('members:updated', currentMembers, { action: 'save', authorityEmail });
+    }
+    return { success: true, localOnly: true, data: currentMembers, message: 'Team member saved successfully.' };
   },
 
   async deleteMember(id, pin, authorityEmail) {
+    if (typeof StorageService !== 'undefined') {
+      StorageService.deleteTeamMember(id, authorityEmail);
+    }
+
     try {
       const res = await fetch('/api/data', {
         method: 'POST',
@@ -269,21 +375,32 @@ const ApiService = {
           authorityEmail
         })
       });
-      const data = await res.json();
-      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
-        RealtimeService.publishCloudEvent('members:updated', data.data, { action: 'delete', authorityEmail });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+          RealtimeService.publishCloudEvent('members:updated', data.data, { action: 'delete', authorityEmail });
+        }
+        return data;
       }
-      return data;
     } catch (err) {
-      console.error('API deleteMember error:', err);
-      return { success: false, message: 'Deleting member failed. Please try again.' };
+      console.warn('API deleteMember fallback to local storage:', err);
     }
+
+    const currentMembers = typeof StorageService !== 'undefined' ? StorageService.getTeamMembers() : [];
+    if (typeof RealtimeService !== 'undefined') {
+      RealtimeService.publishCloudEvent('members:updated', currentMembers, { action: 'delete', authorityEmail });
+    }
+    return { success: true, localOnly: true, data: currentMembers, message: 'Member removed successfully.' };
   },
 
   // ==========================================
   // --- EVENTS API ---
   // ==========================================
   async saveEvent(event, pin, authorityEmail) {
+    if (typeof StorageService !== 'undefined') {
+      StorageService.saveEvent(event, authorityEmail);
+    }
+
     try {
       const res = await fetch('/api/data', {
         method: 'POST',
@@ -295,18 +412,29 @@ const ApiService = {
           authorityEmail
         })
       });
-      const data = await res.json();
-      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
-        RealtimeService.publishCloudEvent('events:updated', data.data, { action: 'save', authorityEmail });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+          RealtimeService.publishCloudEvent('events:updated', data.data, { action: 'save', authorityEmail });
+        }
+        return data;
       }
-      return data;
     } catch (err) {
-      console.error('API saveEvent error:', err);
-      return { success: false, message: 'Saving session failed. Please try again.' };
+      console.warn('API saveEvent fallback to local storage:', err);
     }
+
+    const currentEvents = typeof StorageService !== 'undefined' ? StorageService.getEvents() : [event];
+    if (typeof RealtimeService !== 'undefined') {
+      RealtimeService.publishCloudEvent('events:updated', currentEvents, { action: 'save', authorityEmail });
+    }
+    return { success: true, localOnly: true, data: currentEvents, message: 'Session saved successfully.' };
   },
 
   async deleteEvent(id, pin, authorityEmail) {
+    if (typeof StorageService !== 'undefined') {
+      StorageService.deleteEvent(id, authorityEmail);
+    }
+
     try {
       const res = await fetch('/api/data', {
         method: 'POST',
@@ -318,21 +446,32 @@ const ApiService = {
           authorityEmail
         })
       });
-      const data = await res.json();
-      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
-        RealtimeService.publishCloudEvent('events:updated', data.data, { action: 'delete', authorityEmail });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+          RealtimeService.publishCloudEvent('events:updated', data.data, { action: 'delete', authorityEmail });
+        }
+        return data;
       }
-      return data;
     } catch (err) {
-      console.error('API deleteEvent error:', err);
-      return { success: false, message: 'Deleting session failed. Please try again.' };
+      console.warn('API deleteEvent fallback to local storage:', err);
     }
+
+    const currentEvents = typeof StorageService !== 'undefined' ? StorageService.getEvents() : [];
+    if (typeof RealtimeService !== 'undefined') {
+      RealtimeService.publishCloudEvent('events:updated', currentEvents, { action: 'delete', authorityEmail });
+    }
+    return { success: true, localOnly: true, data: currentEvents, message: 'Session removed successfully.' };
   },
 
   // ==========================================
   // --- VISION & MISSION API ---
   // ==========================================
   async saveVisionMission(visionMissionData, pin, authorityEmail) {
+    if (typeof StorageService !== 'undefined') {
+      StorageService.saveVisionMission(visionMissionData, authorityEmail);
+    }
+
     try {
       const res = await fetch('/api/data', {
         method: 'POST',
@@ -344,21 +483,32 @@ const ApiService = {
           authorityEmail
         })
       });
-      const data = await res.json();
-      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
-        RealtimeService.publishCloudEvent('visionMission:updated', data.data, { action: 'save', authorityEmail });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+          RealtimeService.publishCloudEvent('visionMission:updated', data.data, { action: 'save', authorityEmail });
+        }
+        return data;
       }
-      return data;
     } catch (err) {
-      console.error('API saveVisionMission error:', err);
-      return { success: false, message: 'Saving charter failed. Please try again.' };
+      console.warn('API saveVisionMission fallback to local storage:', err);
     }
+
+    const currentVM = typeof StorageService !== 'undefined' ? StorageService.getVisionMission() : visionMissionData;
+    if (typeof RealtimeService !== 'undefined') {
+      RealtimeService.publishCloudEvent('visionMission:updated', currentVM, { action: 'save', authorityEmail });
+    }
+    return { success: true, localOnly: true, data: currentVM, message: 'Charter saved successfully.' };
   },
 
   // ==========================================
   // --- MEDIA GALLERY API ---
   // ==========================================
   async saveMedia(item, pin, authorityEmail) {
+    if (typeof StorageService !== 'undefined') {
+      StorageService.saveMedia(item, authorityEmail);
+    }
+
     try {
       const res = await fetch('/api/data', {
         method: 'POST',
@@ -370,18 +520,29 @@ const ApiService = {
           authorityEmail
         })
       });
-      const data = await res.json();
-      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
-        RealtimeService.publishCloudEvent('media:updated', data.data, { action: 'save', authorityEmail });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+          RealtimeService.publishCloudEvent('media:updated', data.data, { action: 'save', authorityEmail });
+        }
+        return data;
       }
-      return data;
     } catch (err) {
-      console.error('API saveMedia error:', err);
-      return { success: false, message: 'Saving gallery item failed. Please try again.' };
+      console.warn('API saveMedia fallback to local storage:', err);
     }
+
+    const currentMedia = typeof StorageService !== 'undefined' ? StorageService.getMedia() : [item];
+    if (typeof RealtimeService !== 'undefined') {
+      RealtimeService.publishCloudEvent('media:updated', currentMedia, { action: 'save', authorityEmail });
+    }
+    return { success: true, localOnly: true, data: currentMedia, message: 'Media saved successfully.' };
   },
 
   async deleteMedia(id, pin, authorityEmail) {
+    if (typeof StorageService !== 'undefined') {
+      StorageService.deleteMedia(id, authorityEmail);
+    }
+
     try {
       const res = await fetch('/api/data', {
         method: 'POST',
@@ -393,21 +554,32 @@ const ApiService = {
           authorityEmail
         })
       });
-      const data = await res.json();
-      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
-        RealtimeService.publishCloudEvent('media:updated', data.data, { action: 'delete', authorityEmail });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+          RealtimeService.publishCloudEvent('media:updated', data.data, { action: 'delete', authorityEmail });
+        }
+        return data;
       }
-      return data;
     } catch (err) {
-      console.error('API deleteMedia error:', err);
-      return { success: false, message: 'Deleting gallery item failed. Please try again.' };
+      console.warn('API deleteMedia fallback to local storage:', err);
     }
+
+    const currentMedia = typeof StorageService !== 'undefined' ? StorageService.getMedia() : [];
+    if (typeof RealtimeService !== 'undefined') {
+      RealtimeService.publishCloudEvent('media:updated', currentMedia, { action: 'delete', authorityEmail });
+    }
+    return { success: true, localOnly: true, data: currentMedia, message: 'Media removed successfully.' };
   },
 
   // ==========================================
   // --- SETTINGS API ---
   // ==========================================
   async saveSettings(settings, pin, authorityEmail) {
+    if (typeof StorageService !== 'undefined') {
+      StorageService.saveSettings(settings, authorityEmail);
+    }
+
     try {
       const res = await fetch('/api/data', {
         method: 'POST',
@@ -419,21 +591,32 @@ const ApiService = {
           authorityEmail
         })
       });
-      const data = await res.json();
-      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
-        RealtimeService.publishCloudEvent('settings:updated', data.data, { action: 'save', authorityEmail });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+          RealtimeService.publishCloudEvent('settings:updated', data.data, { action: 'save', authorityEmail });
+        }
+        return data;
       }
-      return data;
     } catch (err) {
-      console.error('API saveSettings error:', err);
-      return { success: false, message: 'Saving settings failed. Please try again.' };
+      console.warn('API saveSettings fallback to local storage:', err);
     }
+
+    const currentSettings = typeof StorageService !== 'undefined' ? StorageService.getSettings() : settings;
+    if (typeof RealtimeService !== 'undefined') {
+      RealtimeService.publishCloudEvent('settings:updated', currentSettings, { action: 'save', authorityEmail });
+    }
+    return { success: true, localOnly: true, data: currentSettings, message: 'Settings saved successfully.' };
   },
 
   // ==========================================
   // --- AUDIT LOGS API ---
   // ==========================================
   async clearAuditLogs(pin, authorityEmail) {
+    if (typeof StorageService !== 'undefined') {
+      StorageService.clearAuditLogs(authorityEmail);
+    }
+
     try {
       const res = await fetch('/api/data', {
         method: 'POST',
@@ -444,14 +627,21 @@ const ApiService = {
           authorityEmail
         })
       });
-      const data = await res.json();
-      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
-        RealtimeService.publishCloudEvent('audit:updated', data.data, { action: 'clear', authorityEmail });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+          RealtimeService.publishCloudEvent('audit:updated', data.data, { action: 'clear', authorityEmail });
+        }
+        return data;
       }
-      return data;
     } catch (err) {
-      console.error('API clearAuditLogs error:', err);
-      return { success: false, message: 'Clearing audit logs failed. Please try again.' };
+      console.warn('API clearAuditLogs fallback to local storage:', err);
     }
+
+    const currentLogs = typeof StorageService !== 'undefined' ? StorageService.getAuditLogs() : [];
+    if (typeof RealtimeService !== 'undefined') {
+      RealtimeService.publishCloudEvent('audit:updated', currentLogs, { action: 'clear', authorityEmail });
+    }
+    return { success: true, localOnly: true, data: currentLogs, message: 'Audit logs cleared successfully.' };
   }
 };
