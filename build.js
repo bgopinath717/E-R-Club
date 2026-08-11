@@ -23,6 +23,7 @@ function copyRecursive(src, dest) {
 if (fs.existsSync('assets')) copyRecursive('assets', path.join(outDir, 'assets'));
 if (fs.existsSync('css')) copyRecursive('css', path.join(outDir, 'css'));
 if (fs.existsSync('js')) copyRecursive('js', path.join(outDir, 'js'));
+if (fs.existsSync('data')) copyRecursive('data', path.join(outDir, 'data'));
 
 // Copy HTML and root assets
 for (const file of fs.readdirSync('.')) {

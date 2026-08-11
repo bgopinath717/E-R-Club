@@ -172,32 +172,33 @@
     <script src="js/data.js"></script>
     <script src="js/api.js"></script>
     <script src="js/storage.js"></script>
+    <script src="js/realtime.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/main.js"></script>
     <script>
-      document.addEventListener('DOMContentLoaded', () => {
-        const teams = StorageService.getTeams();
-        const urlParams = new URLSearchParams(window.location.search);
-        let selectedTeamId = urlParams.get('team') || teams[0]?.id || 'team-embedded';
+      let currentSelectedTeamId = 'team-embedded';
 
-        // Populate Division Select Picker
+      function updateDivisionPicker(teams, selectedId) {
         const selectPicker = document.getElementById('division-select-picker');
-        if (selectPicker) {
-          selectPicker.innerHTML = teams.map(t => `<option value="${t.id}" ${t.id === selectedTeamId ? 'selected' : ''}>${t.name}</option>`).join('');
-          selectPicker.addEventListener('change', (e) => {
-            selectedTeamId = e.target.value;
-            window.history.pushState({}, '', `team-details.html?team=${selectedTeamId}`);
-            renderTeamDetails(selectedTeamId);
-          });
+        if (selectPicker && teams && teams.length > 0) {
+          selectPicker.innerHTML = teams.map(t => `<option value="${t.id}" ${t.id === selectedId ? 'selected' : ''}>${t.name}</option>`).join('');
         }
+      }
 
-        renderTeamDetails(selectedTeamId);
-      });
+      function getInitials(name) {
+        if (!name) return 'ER';
+        const parts = name.trim().split(/\s+/);
+        if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+      }
 
       function renderTeamDetails(teamId) {
         const teams = StorageService.getTeams();
         const team = teams.find(t => t.id === teamId) || teams[0];
         if (!team) return;
+
+        currentSelectedTeamId = team.id;
+        updateDivisionPicker(teams, currentSelectedTeamId);
 
         const members = StorageService.getTeamMembers().filter(m => m.teamId === team.id);
         const head = members.find(m => m.isHead || m.position.toLowerCase().includes('head') || m.position.toLowerCase().includes('lead'));
@@ -207,14 +208,14 @@
         const overviewCard = document.getElementById('team-overview-card');
         if (overviewCard) {
           overviewCard.innerHTML = `
-            <span class="badge badge-upcoming">FUNCTIONAL DIVISION 0${team.order}</span>
+            <span class="badge badge-upcoming">FUNCTIONAL DIVISION 0${team.order || 1}</span>
             <h1 style="font-size: 2.25rem; font-weight: 900; text-transform: uppercase; color: #FFFFFF; margin: 0.75rem 0;">${team.name}</h1>
             <p style="font-size: 1rem; color: var(--color-text-light); line-height: 1.6; max-width: 800px; margin-bottom: 1.5rem;">${team.description}</p>
             
             <div style="border-top: 1px solid rgba(255, 255, 255, 0.15); padding-top: 1rem;">
               <h4 style="font-size: 0.7rem; font-weight: 900; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-accent); margin-bottom: 0.75rem;">Core Responsibilities</h4>
               <div style="display: grid; grid-template-columns: 1fr; gap: 0.5rem;" class="md-grid-2">
-                ${team.responsibilities.map(r => `
+                ${(team.responsibilities || []).map(r => `
                   <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: #FFFFFF; font-weight: 600;">
                     <span style="width: 6px; height: 6px; border-radius: 50%; background-color: var(--color-accent); flex-shrink: 0;"></span>
                     <span>${r}</span>
@@ -223,13 +224,6 @@
               </div>
             </div>
           `;
-        }
-
-        function getInitials(name) {
-          if (!name) return 'ER';
-          const parts = name.trim().split(/\s+/);
-          if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-          return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
         }
 
         // Head Section
@@ -248,15 +242,15 @@
                   <div>
                     <span class="badge badge-light">${head.position}</span>
                     <h3 style="font-size: 1.5rem; font-weight: 900; text-transform: uppercase; margin-top: 0.5rem;">${head.name}</h3>
-                    <p style="font-size: 0.75rem; font-weight: 800; text-transform: uppercase; color: var(--color-accent-dark);">${head.department} • ${head.classYear}</p>
+                    <p style="font-size: 0.75rem; font-weight: 800; text-transform: uppercase; color: var(--color-accent-dark);">${head.department || 'ECE'} • ${head.classYear || ''}</p>
                   </div>
 
                   <div style="background-color: var(--color-light-bg); border: 1px solid var(--color-border-light); border-radius: var(--radius-md); padding: 1rem; display: grid; grid-template-columns: 1fr; gap: 0.75rem;" class="md-grid-2">
                     <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem;">
-                      <strong>Email:</strong> <span>${head.email}</span>
+                      <strong>Email:</strong> <span>${head.email || 'head@srmist.edu.in'}</span>
                     </div>
                     <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem;">
-                      <strong>Phone:</strong> <span>${head.phone}</span>
+                      <strong>Phone:</strong> <span>${head.phone || '+91 98765 43210'}</span>
                     </div>
                   </div>
                 </div>
@@ -287,8 +281,8 @@
                   <div style="display: flex; flex-direction: column; gap: 0.25rem;">
                     <h4 style="font-size: 1rem; font-weight: 900; text-transform: uppercase;">${m.name}</h4>
                     <p style="font-size: 0.65rem; font-weight: 900; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-primary-hover);">${m.position}</p>
-                    <p style="font-size: 0.75rem; color: var(--color-text-muted); font-weight: 600;">${m.department} • ${m.classYear}</p>
-                    <p style="font-size: 0.72rem; color: var(--color-text-dim);">${m.email}</p>
+                    <p style="font-size: 0.75rem; color: var(--color-text-muted); font-weight: 600;">${m.department || 'ECE'} • ${m.classYear || ''}</p>
+                    <p style="font-size: 0.72rem; color: var(--color-text-dim);">${m.email || ''}</p>
                   </div>
                 </div>
               `;
@@ -302,6 +296,28 @@
           }
         }
       }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        const teams = StorageService.getTeams();
+        const urlParams = new URLSearchParams(window.location.search);
+        currentSelectedTeamId = urlParams.get('team') || teams[0]?.id || 'team-embedded';
+
+        const selectPicker = document.getElementById('division-select-picker');
+        if (selectPicker) {
+          selectPicker.addEventListener('change', (e) => {
+            currentSelectedTeamId = e.target.value;
+            window.history.pushState({}, '', `team-details.html?team=${currentSelectedTeamId}`);
+            renderTeamDetails(currentSelectedTeamId);
+          });
+        }
+
+        renderTeamDetails(currentSelectedTeamId);
+
+        // Listen for Real-Time updates
+        window.addEventListener('club-realtime-update', (event) => {
+          renderTeamDetails(currentSelectedTeamId);
+        });
+      });
     </script>
   </body>
 </html>

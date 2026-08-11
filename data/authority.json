@@ -1,29 +1,31 @@
 [
   {
     "id": "lead-1",
-    "name": "Test Authority 1",
-    "position": "President",
+    "name": "Dr. Johnathan Vance II",
+    "position": "Chief Faculty Director & Patron",
     "department": "Electronics & Communication Engineering",
     "classYear": "Final Year",
     "email": "president.er@srmist.edu.in",
-    "phone": "+91 98765 43210",
+    "phone": "+91 98840 12345",
     "bio": "President of Embedded & Robotics Club (E&R Club), leading technical initiatives, student innovation, and hardware prototyping.",
     "photoUrl": null,
     "order": 1,
-    "updatedAt": "2026-08-10T15:45:31.655Z"
+    "updatedAt": "2026-08-11T00:51:56.463Z",
+    "authorityEmail": "authority@srmist.edu.in"
   },
   {
     "id": "lead-2",
     "name": "Sujithkant",
     "position": "Vice President",
-    "department": "Electronics & Communication Engineering",
+    "department": "Robotics Engineering",
     "classYear": "Third Year",
     "email": "vp.er@srmist.edu.in",
     "phone": "+91 98765 43211",
     "bio": "Vice President of E&R Club, coordinating inter-team operations, technical workshops, and competitive robotics activities.",
     "photoUrl": null,
     "order": 2,
-    "updatedAt": "2026-08-10T15:25:25.860Z"
+    "updatedAt": "2026-08-11T01:02:34.931Z",
+    "authorityEmail": "authority@srmist.edu.in"
   },
   {
     "id": "lead-3",
@@ -36,6 +38,7 @@
     "bio": "Secretary of E&R Club, managing event documentation, institutional communications, and administrative execution.",
     "photoUrl": null,
     "order": 3,
-    "updatedAt": "2026-08-10T15:00:00.000Z"
+    "updatedAt": "2026-08-11T00:58:55.493Z",
+    "authorityEmail": "authority@srmist.edu.in"
   }
 ]

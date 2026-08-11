@@ -22,6 +22,30 @@ const ApiService = {
   },
 
   /**
+   * Fetch complete initial database state
+   */
+  async getInitialPortalData() {
+    try {
+      const res = await fetch(`/api/data?_t=${Date.now()}`, {
+        headers: {
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          'Pragma': 'no-cache'
+        },
+        cache: 'no-store'
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json && json.success && json.data) {
+          return json.data;
+        }
+      }
+    } catch (err) {
+      console.warn('Initial data fetch warning:', err);
+    }
+    return null;
+  },
+
+  /**
    * Fetch current authority profiles from central database
    */
   async getAuthority() {
@@ -52,12 +76,14 @@ const ApiService = {
   /**
    * Save or update an authority profile
    */
-  async saveAuthority(member, pin) {
+  async saveAuthority(member, pin, authorityEmail) {
     try {
+      const payload = { ...member };
+      if (authorityEmail) payload.authorityEmail = authorityEmail;
       const res = await fetch('/api/authority', {
         method: 'PUT',
         headers: this.getHeaders(pin),
-        body: JSON.stringify(member)
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
       return data;
@@ -70,12 +96,14 @@ const ApiService = {
   /**
    * Save entire authority roster
    */
-  async saveAllAuthority(authorityList, pin) {
+  async saveAllAuthority(authorityList, pin, authorityEmail) {
     try {
+      const payload = { authority: authorityList };
+      if (authorityEmail) payload.authorityEmail = authorityEmail;
       const res = await fetch('/api/authority', {
         method: 'PUT',
         headers: this.getHeaders(pin),
-        body: JSON.stringify({ authority: authorityList })
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
       return data;
@@ -88,11 +116,12 @@ const ApiService = {
   /**
    * Delete an authority profile
    */
-  async deleteAuthority(id, pin) {
+  async deleteAuthority(id, pin, authorityEmail) {
     try {
       const res = await fetch(`/api/authority?id=${encodeURIComponent(id)}`, {
         method: 'DELETE',
-        headers: this.getHeaders(pin)
+        headers: this.getHeaders(pin),
+        body: authorityEmail ? JSON.stringify({ authorityEmail }) : undefined
       });
       const data = await res.json();
       return data;
@@ -105,12 +134,12 @@ const ApiService = {
   /**
    * Upload or change photo
    */
-  async uploadPhoto(id, photoData, pin) {
+  async uploadPhoto(id, photoData, pin, authorityEmail) {
     try {
       const res = await fetch('/api/authority/photo', {
         method: 'POST',
         headers: this.getHeaders(pin),
-        body: JSON.stringify({ id, photoData })
+        body: JSON.stringify({ id, photoData, authorityEmail })
       });
       const data = await res.json();
       return data;
@@ -123,17 +152,247 @@ const ApiService = {
   /**
    * Remove photo
    */
-  async removePhoto(id, pin) {
+  async removePhoto(id, pin, authorityEmail) {
     try {
       const res = await fetch(`/api/authority/photo?id=${encodeURIComponent(id)}`, {
         method: 'DELETE',
-        headers: this.getHeaders(pin)
+        headers: this.getHeaders(pin),
+        body: authorityEmail ? JSON.stringify({ authorityEmail }) : undefined
       });
       const data = await res.json();
       return data;
     } catch (err) {
       console.error('API photo removal error:', err);
       return { success: false, message: 'Update failed. Please try again.' };
+    }
+  },
+
+  // ==========================================
+  // --- TEAMS API ---
+  // ==========================================
+  async saveTeam(team, pin, authorityEmail) {
+    try {
+      const res = await fetch('/api/data', {
+        method: 'POST',
+        headers: this.getHeaders(pin),
+        body: JSON.stringify({
+          entity: 'teams',
+          action: 'save',
+          data: team,
+          authorityEmail
+        })
+      });
+      return await res.json();
+    } catch (err) {
+      console.error('API saveTeam error:', err);
+      return { success: false, message: 'Saving division failed. Please try again.' };
+    }
+  },
+
+  async deleteTeam(id, pin, authorityEmail) {
+    try {
+      const res = await fetch('/api/data', {
+        method: 'POST',
+        headers: this.getHeaders(pin),
+        body: JSON.stringify({
+          entity: 'teams',
+          action: 'delete',
+          id,
+          authorityEmail
+        })
+      });
+      return await res.json();
+    } catch (err) {
+      console.error('API deleteTeam error:', err);
+      return { success: false, message: 'Deleting division failed. Please try again.' };
+    }
+  },
+
+  // ==========================================
+  // --- MEMBERS API ---
+  // ==========================================
+  async saveMember(member, pin, authorityEmail) {
+    try {
+      const res = await fetch('/api/data', {
+        method: 'POST',
+        headers: this.getHeaders(pin),
+        body: JSON.stringify({
+          entity: 'members',
+          action: 'save',
+          data: member,
+          authorityEmail
+        })
+      });
+      return await res.json();
+    } catch (err) {
+      console.error('API saveMember error:', err);
+      return { success: false, message: 'Saving member failed. Please try again.' };
+    }
+  },
+
+  async deleteMember(id, pin, authorityEmail) {
+    try {
+      const res = await fetch('/api/data', {
+        method: 'POST',
+        headers: this.getHeaders(pin),
+        body: JSON.stringify({
+          entity: 'members',
+          action: 'delete',
+          id,
+          authorityEmail
+        })
+      });
+      return await res.json();
+    } catch (err) {
+      console.error('API deleteMember error:', err);
+      return { success: false, message: 'Deleting member failed. Please try again.' };
+    }
+  },
+
+  // ==========================================
+  // --- EVENTS API ---
+  // ==========================================
+  async saveEvent(event, pin, authorityEmail) {
+    try {
+      const res = await fetch('/api/data', {
+        method: 'POST',
+        headers: this.getHeaders(pin),
+        body: JSON.stringify({
+          entity: 'events',
+          action: 'save',
+          data: event,
+          authorityEmail
+        })
+      });
+      return await res.json();
+    } catch (err) {
+      console.error('API saveEvent error:', err);
+      return { success: false, message: 'Saving session failed. Please try again.' };
+    }
+  },
+
+  async deleteEvent(id, pin, authorityEmail) {
+    try {
+      const res = await fetch('/api/data', {
+        method: 'POST',
+        headers: this.getHeaders(pin),
+        body: JSON.stringify({
+          entity: 'events',
+          action: 'delete',
+          id,
+          authorityEmail
+        })
+      });
+      return await res.json();
+    } catch (err) {
+      console.error('API deleteEvent error:', err);
+      return { success: false, message: 'Deleting session failed. Please try again.' };
+    }
+  },
+
+  // ==========================================
+  // --- VISION & MISSION API ---
+  // ==========================================
+  async saveVisionMission(visionMissionData, pin, authorityEmail) {
+    try {
+      const res = await fetch('/api/data', {
+        method: 'POST',
+        headers: this.getHeaders(pin),
+        body: JSON.stringify({
+          entity: 'visionMission',
+          action: 'save',
+          data: visionMissionData,
+          authorityEmail
+        })
+      });
+      return await res.json();
+    } catch (err) {
+      console.error('API saveVisionMission error:', err);
+      return { success: false, message: 'Saving charter failed. Please try again.' };
+    }
+  },
+
+  // ==========================================
+  // --- MEDIA GALLERY API ---
+  // ==========================================
+  async saveMedia(item, pin, authorityEmail) {
+    try {
+      const res = await fetch('/api/data', {
+        method: 'POST',
+        headers: this.getHeaders(pin),
+        body: JSON.stringify({
+          entity: 'media',
+          action: 'save',
+          data: item,
+          authorityEmail
+        })
+      });
+      return await res.json();
+    } catch (err) {
+      console.error('API saveMedia error:', err);
+      return { success: false, message: 'Saving gallery item failed. Please try again.' };
+    }
+  },
+
+  async deleteMedia(id, pin, authorityEmail) {
+    try {
+      const res = await fetch('/api/data', {
+        method: 'POST',
+        headers: this.getHeaders(pin),
+        body: JSON.stringify({
+          entity: 'media',
+          action: 'delete',
+          id,
+          authorityEmail
+        })
+      });
+      return await res.json();
+    } catch (err) {
+      console.error('API deleteMedia error:', err);
+      return { success: false, message: 'Deleting gallery item failed. Please try again.' };
+    }
+  },
+
+  // ==========================================
+  // --- SETTINGS API ---
+  // ==========================================
+  async saveSettings(settings, pin, authorityEmail) {
+    try {
+      const res = await fetch('/api/data', {
+        method: 'POST',
+        headers: this.getHeaders(pin),
+        body: JSON.stringify({
+          entity: 'settings',
+          action: 'save',
+          data: settings,
+          authorityEmail
+        })
+      });
+      return await res.json();
+    } catch (err) {
+      console.error('API saveSettings error:', err);
+      return { success: false, message: 'Saving settings failed. Please try again.' };
+    }
+  },
+
+  // ==========================================
+  // --- AUDIT LOGS API ---
+  // ==========================================
+  async clearAuditLogs(pin, authorityEmail) {
+    try {
+      const res = await fetch('/api/data', {
+        method: 'POST',
+        headers: this.getHeaders(pin),
+        body: JSON.stringify({
+          entity: 'auditLogs',
+          action: 'clear',
+          authorityEmail
+        })
+      });
+      return await res.json();
+    } catch (err) {
+      console.error('API clearAuditLogs error:', err);
+      return { success: false, message: 'Clearing audit logs failed. Please try again.' };
     }
   }
 };

@@ -6,6 +6,9 @@
 // Initialize Navbar and Session on page load
 document.addEventListener('DOMContentLoaded', () => {
   StorageService.initStorage();
+  if (typeof RealtimeService !== 'undefined') {
+    RealtimeService.init();
+  }
   updateNavbarAuth();
   setupMobileNav();
   highlightActiveNav();

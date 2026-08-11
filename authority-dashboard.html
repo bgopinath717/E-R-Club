@@ -78,6 +78,7 @@
     <script src="js/data.js"></script>
     <script src="js/api.js"></script>
     <script src="js/storage.js"></script>
+    <script src="js/realtime.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/main.js"></script>
     <script>
@@ -827,6 +828,7 @@
         showToast('Photo removed. Click Save Officer to apply.');
       }
 
+      // --- Modals and Handlers ---
       async function handleSaveLeader(e, leaderId) {
         e.preventDefault();
         const submitBtn = document.getElementById('btn-save-leader-submit');
@@ -836,6 +838,7 @@
         }
 
         const photoVal = document.getElementById('lead-photo-val').value.trim() || null;
+        const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
         const member = {
           id: leaderId || `lead-${Date.now()}`,
           name: document.getElementById('lead-name').value.trim(),
@@ -849,35 +852,32 @@
           bio: document.getElementById('lead-bio').value.trim()
         };
 
-        const res = await ApiService.saveAuthority(member, AuthService.AUTHORITY_SECURITY_PIN);
+        const res = await ApiService.saveAuthority(member, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
 
         if (res && res.success) {
           closeGenericModal();
           showToast('Information updated successfully.');
-          StorageService.addAuditLog(
-            leaderId ? 'Updated Leadership Member' : 'Added Leadership Member',
-            `${member.position}: ${member.name}`,
-            AuthService.getCurrentUser()?.email
-          );
+          StorageService.saveLeadership(member, userEmail);
           await renderCurrentTab();
         } else {
           if (submitBtn) {
             submitBtn.disabled = false;
             submitBtn.innerText = 'Save Officer';
           }
-          showToast('Update failed. Please try again.', 'error');
+          showToast(res?.message || 'Update failed. Please try again.', 'error');
         }
       }
 
       function deleteLeader(id, name) {
         showConfirm('Delete Officer', `Are you sure you want to remove ${name}?`, async () => {
-          const res = await ApiService.deleteAuthority(id, AuthService.AUTHORITY_SECURITY_PIN);
+          const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
+          const res = await ApiService.deleteAuthority(id, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
           if (res && res.success) {
             showToast('Information updated successfully.');
-            StorageService.addAuditLog('Deleted Leadership Member', name, AuthService.getCurrentUser()?.email);
+            StorageService.deleteLeadership(id, userEmail);
             await renderCurrentTab();
           } else {
-            showToast('Update failed. Please try again.', 'error');
+            showToast(res?.message || 'Update failed. Please try again.', 'error');
           }
         });
       }
@@ -914,7 +914,7 @@
               </div>
               <div class="modal-footer">
                 <button type="button" onclick="closeGenericModal()" class="btn btn-secondary">Cancel</button>
-                <button type="submit" class="btn btn-primary">Save Division</button>
+                <button type="submit" id="btn-save-team-submit" class="btn btn-primary">Save Division</button>
               </div>
             </form>
           </div>
@@ -922,28 +922,51 @@
         overlay.classList.add('active');
       }
 
-      function handleSaveTeam(e, teamId) {
+      async function handleSaveTeam(e, teamId) {
         e.preventDefault();
+        const submitBtn = document.getElementById('btn-save-team-submit');
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.innerText = 'Saving to Database...';
+        }
+
         const resp = document.getElementById('tm-resp').value.split('\n').filter(r => r.trim());
+        const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
         const team = {
           id: teamId || `team-${Date.now()}`,
-          name: document.getElementById('tm-name').value.toUpperCase(),
-          order: parseInt(document.getElementById('tm-order').value, 10),
-          description: document.getElementById('tm-desc').value,
+          name: document.getElementById('tm-name').value.toUpperCase().trim(),
+          order: parseInt(document.getElementById('tm-order').value, 10) || 1,
+          description: document.getElementById('tm-desc').value.trim(),
           responsibilities: resp.length > 0 ? resp : ['Technical workshops']
         };
 
-        StorageService.saveTeam(team, AuthService.getCurrentUser()?.email);
-        closeGenericModal();
-        showToast('Division saved');
-        renderCurrentTab();
+        const res = await ApiService.saveTeam(team, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+
+        if (res && res.success) {
+          StorageService.saveTeam(team, userEmail);
+          closeGenericModal();
+          showToast('Information updated successfully.');
+          await renderCurrentTab();
+        } else {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerText = 'Save Division';
+          }
+          showToast(res?.message || 'Update failed. Please try again.', 'error');
+        }
       }
 
       function deleteTeam(id, name) {
-        showConfirm('Delete Division', `Are you sure you want to remove division ${name}?`, () => {
-          StorageService.deleteTeam(id, AuthService.getCurrentUser()?.email);
-          showToast('Division deleted');
-          renderCurrentTab();
+        showConfirm('Delete Division', `Are you sure you want to remove division ${name}?`, async () => {
+          const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
+          const res = await ApiService.deleteTeam(id, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+          if (res && res.success) {
+            StorageService.deleteTeam(id, userEmail);
+            showToast('Information updated successfully.');
+            await renderCurrentTab();
+          } else {
+            showToast(res?.message || 'Delete failed. Please try again.', 'error');
+          }
         });
       }
 
@@ -1008,7 +1031,7 @@
               </div>
               <div class="modal-footer">
                 <button type="button" onclick="closeGenericModal()" class="btn btn-secondary">Cancel</button>
-                <button type="submit" class="btn btn-primary">Save Member</button>
+                <button type="submit" id="btn-save-member-submit" class="btn btn-primary">Save Member</button>
               </div>
             </form>
           </div>
@@ -1016,32 +1039,55 @@
         overlay.classList.add('active');
       }
 
-      function handleSaveMember(e, memberId) {
+      async function handleSaveMember(e, memberId) {
         e.preventDefault();
+        const submitBtn = document.getElementById('btn-save-member-submit');
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.innerText = 'Saving to Database...';
+        }
+
+        const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
         const tm = {
           id: memberId || `tm-${Date.now()}`,
-          name: document.getElementById('mbr-name').value,
+          name: document.getElementById('mbr-name').value.trim(),
           teamId: document.getElementById('mbr-team').value,
-          position: document.getElementById('mbr-pos').value,
-          photoUrl: document.getElementById('mbr-photo').value,
-          department: document.getElementById('mbr-dept').value,
-          classYear: document.getElementById('mbr-year').value,
-          email: document.getElementById('mbr-email').value,
-          phone: document.getElementById('mbr-phone').value,
+          position: document.getElementById('mbr-pos').value.trim(),
+          photoUrl: document.getElementById('mbr-photo').value.trim(),
+          department: document.getElementById('mbr-dept').value.trim(),
+          classYear: document.getElementById('mbr-year').value.trim(),
+          email: document.getElementById('mbr-email').value.trim(),
+          phone: document.getElementById('mbr-phone').value.trim(),
           isHead: document.getElementById('mbr-head').checked
         };
 
-        StorageService.saveTeamMember(tm, AuthService.getCurrentUser()?.email);
-        closeGenericModal();
-        showToast('Team member saved');
-        renderCurrentTab();
+        const res = await ApiService.saveMember(tm, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+
+        if (res && res.success) {
+          StorageService.saveTeamMember(tm, userEmail);
+          closeGenericModal();
+          showToast('Information updated successfully.');
+          await renderCurrentTab();
+        } else {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerText = 'Save Member';
+          }
+          showToast(res?.message || 'Update failed. Please try again.', 'error');
+        }
       }
 
       function deleteMember(id, name) {
-        showConfirm('Remove Member', `Are you sure you want to remove ${name}?`, () => {
-          StorageService.deleteTeamMember(id, AuthService.getCurrentUser()?.email);
-          showToast('Member removed');
-          renderCurrentTab();
+        showConfirm('Remove Member', `Are you sure you want to remove ${name}?`, async () => {
+          const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
+          const res = await ApiService.deleteMember(id, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+          if (res && res.success) {
+            StorageService.deleteTeamMember(id, userEmail);
+            showToast('Information updated successfully.');
+            await renderCurrentTab();
+          } else {
+            showToast(res?.message || 'Remove member failed. Please try again.', 'error');
+          }
         });
       }
 
@@ -1118,7 +1164,7 @@
               </div>
               <div class="modal-footer">
                 <button type="button" onclick="closeGenericModal()" class="btn btn-secondary">Cancel</button>
-                <button type="submit" class="btn btn-primary">Save Session</button>
+                <button type="submit" id="btn-save-event-submit" class="btn btn-primary">Save Session</button>
               </div>
             </form>
           </div>
@@ -1126,55 +1172,93 @@
         overlay.classList.add('active');
       }
 
-      function handleSaveEvent(e, eventId) {
+      async function handleSaveEvent(e, eventId) {
         e.preventDefault();
+        const submitBtn = document.getElementById('btn-save-event-submit');
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.innerText = 'Saving to Database...';
+        }
+
         const obj = document.getElementById('evt-obj').value.split('\n').filter(o => o.trim());
+        const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
         const event = {
           id: eventId || `event-${Date.now()}`,
-          name: document.getElementById('evt-name').value,
+          name: document.getElementById('evt-name').value.trim(),
           type: document.getElementById('evt-type').value,
           status: document.getElementById('evt-status').value,
           unlockDate: document.getElementById('evt-unlock').value,
-          date: document.getElementById('evt-date').value,
-          time: document.getElementById('evt-time').value,
-          venue: document.getElementById('evt-venue').value,
-          description: document.getElementById('evt-desc').value,
-          problemStatement: document.getElementById('evt-prob').value || undefined,
+          date: document.getElementById('evt-date').value.trim(),
+          time: document.getElementById('evt-time').value.trim(),
+          venue: document.getElementById('evt-venue').value.trim(),
+          description: document.getElementById('evt-desc').value.trim(),
+          problemStatement: document.getElementById('evt-prob').value.trim() || undefined,
           objectives: obj.length > 0 ? obj : undefined,
-          registrationLink: document.getElementById('evt-link').value || undefined,
+          registrationLink: document.getElementById('evt-link').value.trim() || undefined,
           photos: []
         };
 
-        StorageService.saveEvent(event, AuthService.getCurrentUser()?.email);
-        closeGenericModal();
-        showToast('Activity session saved');
-        renderCurrentTab();
+        const res = await ApiService.saveEvent(event, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+
+        if (res && res.success) {
+          StorageService.saveEvent(event, userEmail);
+          closeGenericModal();
+          showToast('Information updated successfully.');
+          await renderCurrentTab();
+        } else {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerText = 'Save Session';
+          }
+          showToast(res?.message || 'Update failed. Please try again.', 'error');
+        }
       }
 
-      function toggleEventStatus(id) {
+      async function toggleEventStatus(id) {
         const event = StorageService.getEventById(id);
         if (!event) return;
         const next = event.status === 'LOCKED' ? 'UPCOMING' : event.status === 'UPCOMING' ? 'COMPLETED' : 'LOCKED';
-        StorageService.updateEventStatus(id, next, AuthService.getCurrentUser()?.email);
-        showToast(`Status set to ${next}`);
-        renderCurrentTab();
+        const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
+        const updated = { ...event, status: next };
+
+        const res = await ApiService.saveEvent(updated, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+        if (res && res.success) {
+          StorageService.updateEventStatus(id, next, userEmail);
+          showToast(`Status set to ${next}`);
+          await renderCurrentTab();
+        } else {
+          showToast('Status update failed.', 'error');
+        }
       }
 
       function deleteEvent(id, name) {
-        showConfirm('Delete Activity', `Are you sure you want to delete session ${name}?`, () => {
-          StorageService.deleteEvent(id, AuthService.getCurrentUser()?.email);
-          showToast('Session deleted');
-          renderCurrentTab();
+        showConfirm('Delete Activity', `Are you sure you want to delete session ${name}?`, async () => {
+          const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
+          const res = await ApiService.deleteEvent(id, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+          if (res && res.success) {
+            StorageService.deleteEvent(id, userEmail);
+            showToast('Information updated successfully.');
+            await renderCurrentTab();
+          } else {
+            showToast(res?.message || 'Delete failed. Please try again.', 'error');
+          }
         });
       }
 
-      function saveVisionMission(e) {
+      async function saveVisionMission(e) {
         e.preventDefault();
+        const submitBtn = e.target.querySelector('button[type="submit"]');
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.innerText = 'Saving to Database...';
+        }
+
+        const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
         const updated = {
-          about: document.getElementById('vm-about').value,
-          purpose: document.getElementById('vm-purpose').value,
-          vision: document.getElementById('vm-vision').value,
-          motto: document.getElementById('vm-motto').value,
+          about: document.getElementById('vm-about').value.trim(),
+          purpose: document.getElementById('vm-purpose').value.trim(),
+          vision: document.getElementById('vm-vision').value.trim(),
+          motto: document.getElementById('vm-motto').value.trim(),
           mission: document.getElementById('vm-mission').value.split('\n').filter(s => s.trim()),
           objectives: document.getElementById('vm-objectives').value.split('\n').filter(s => s.trim()),
           benefits: document.getElementById('vm-benefits').value.split('\n').filter(s => s.trim()),
@@ -1182,9 +1266,19 @@
           futureScope: StorageService.getVisionMission().futureScope || []
         };
 
-        StorageService.saveVisionMission(updated, AuthService.getCurrentUser()?.email);
-        showToast('Vision & Mission Charter updated');
-        renderCurrentTab();
+        const res = await ApiService.saveVisionMission(updated, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+
+        if (res && res.success) {
+          StorageService.saveVisionMission(updated, userEmail);
+          showToast('Information updated successfully.');
+          await renderCurrentTab();
+        } else {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerText = 'Save Official Charter';
+          }
+          showToast(res?.message || 'Update failed. Please try again.', 'error');
+        }
       }
 
       function openMediaModal() {
@@ -1222,7 +1316,7 @@
               </div>
               <div class="modal-footer">
                 <button type="button" onclick="closeGenericModal()" class="btn btn-secondary">Cancel</button>
-                <button type="submit" class="btn btn-primary">Add Image</button>
+                <button type="submit" id="btn-save-media-submit" class="btn btn-primary">Add Image</button>
               </div>
             </form>
           </div>
@@ -1230,51 +1324,97 @@
         overlay.classList.add('active');
       }
 
-      function handleSaveMedia(e) {
+      async function handleSaveMedia(e) {
         e.preventDefault();
+        const submitBtn = document.getElementById('btn-save-media-submit');
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.innerText = 'Saving to Database...';
+        }
+
+        const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
         const item = {
           id: `media-${Date.now()}`,
-          title: document.getElementById('med-title').value,
+          title: document.getElementById('med-title').value.trim(),
           category: document.getElementById('med-cat').value,
-          imageUrl: document.getElementById('med-url').value,
-          date: document.getElementById('med-date').value
+          imageUrl: document.getElementById('med-url').value.trim(),
+          date: document.getElementById('med-date').value.trim()
         };
 
-        StorageService.saveMedia(item, AuthService.getCurrentUser()?.email);
-        closeGenericModal();
-        showToast('Image uploaded');
-        renderCurrentTab();
+        const res = await ApiService.saveMedia(item, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+
+        if (res && res.success) {
+          StorageService.saveMedia(item, userEmail);
+          closeGenericModal();
+          showToast('Information updated successfully.');
+          await renderCurrentTab();
+        } else {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerText = 'Add Image';
+          }
+          showToast(res?.message || 'Upload failed. Please try again.', 'error');
+        }
       }
 
       function deleteMedia(id, title) {
-        showConfirm('Delete Image', `Are you sure you want to remove ${title}?`, () => {
-          StorageService.deleteMedia(id, AuthService.getCurrentUser()?.email);
-          showToast('Image removed');
-          renderCurrentTab();
+        showConfirm('Delete Image', `Are you sure you want to remove ${title}?`, async () => {
+          const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
+          const res = await ApiService.deleteMedia(id, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+          if (res && res.success) {
+            StorageService.deleteMedia(id, userEmail);
+            showToast('Information updated successfully.');
+            await renderCurrentTab();
+          } else {
+            showToast(res?.message || 'Delete failed. Please try again.', 'error');
+          }
         });
       }
 
-      function saveSettings(e) {
+      async function saveSettings(e) {
         e.preventDefault();
+        const submitBtn = e.target.querySelector('button[type="submit"]');
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.innerText = 'Saving to Database...';
+        }
+
+        const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
         const updated = {
-          weeklyScheduleNote: document.getElementById('set-schedule').value,
-          activityDay: document.getElementById('set-act-day').value,
-          releaseDay: document.getElementById('set-rel-day').value,
-          instagramUrl: document.getElementById('set-insta').value,
-          whatsappUrl: document.getElementById('set-wa').value,
+          weeklyScheduleNote: document.getElementById('set-schedule').value.trim(),
+          activityDay: document.getElementById('set-act-day').value.trim(),
+          releaseDay: document.getElementById('set-rel-day').value.trim(),
+          instagramUrl: document.getElementById('set-insta').value.trim(),
+          whatsappUrl: document.getElementById('set-wa').value.trim(),
           initialSetupDone: true
         };
 
-        StorageService.saveSettings(updated, AuthService.getCurrentUser()?.email);
-        showToast('Settings saved');
-        renderCurrentTab();
+        const res = await ApiService.saveSettings(updated, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+
+        if (res && res.success) {
+          StorageService.saveSettings(updated, userEmail);
+          showToast('Information updated successfully.');
+          await renderCurrentTab();
+        } else {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerText = 'Save Configuration';
+          }
+          showToast(res?.message || 'Update failed. Please try again.', 'error');
+        }
       }
 
       function clearAudit() {
-        showConfirm('Purge Logs', 'Are you sure you want to clear all historical audit logs?', () => {
-          StorageService.clearAuditLogs(AuthService.getCurrentUser()?.email);
-          showToast('Logs purged');
-          renderCurrentTab();
+        showConfirm('Purge Logs', 'Are you sure you want to clear all historical audit logs?', async () => {
+          const userEmail = AuthService.getCurrentUser()?.email || 'admin@srmist.edu.in';
+          const res = await ApiService.clearAuditLogs(AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+          if (res && res.success) {
+            StorageService.clearAuditLogs(userEmail);
+            showToast('Audit logs purged successfully.');
+            await renderCurrentTab();
+          } else {
+            showToast(res?.message || 'Purge failed. Please try again.', 'error');
+          }
         });
       }
 
@@ -1282,6 +1422,22 @@
         const overlay = document.getElementById('generic-modal-overlay');
         if (overlay) overlay.classList.remove('active');
       }
+
+      // Real-Time Auto Refresh Listener for Authority Dashboard
+      window.addEventListener('club-realtime-update', async (event) => {
+        const overlay = document.getElementById('generic-modal-overlay');
+        const isModalOpen = overlay && overlay.classList.contains('active');
+
+        // Refresh internal state
+        if (currentTab === 'leadership') {
+          liveLeadership = StorageService.getLeadership();
+        }
+
+        // Only re-render if user is not in the middle of filling a modal form
+        if (!isModalOpen) {
+          await renderCurrentTab();
+        }
+      });
     </script>
   </body>
 </html>

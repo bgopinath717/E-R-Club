@@ -1,5 +1,5 @@
 /**
- * Embedded & Robotics Club Portal - LocalStorage Persistence Service
+ * Embedded & Robotics Club Portal - Central State & Persistence Service
  * SRM IST Ramapuram Campus - Department of ECE
  */
 
@@ -33,27 +33,39 @@ function setItem(key, value) {
   }
 }
 
+// In-memory live mirror of database state
+let liveState = {
+  leadership: null,
+  teams: null,
+  teamMembers: null,
+  events: null,
+  visionMission: null,
+  media: null,
+  settings: null,
+  auditLogs: null
+};
+
 const StorageService = {
   initStorage() {
-    if (!localStorage.getItem(STORAGE_KEYS.LEADERSHIP)) {
+    if (!localStorage.getItem(STORAGE_KEYS.LEADERSHIP) && typeof initialLeadership !== 'undefined') {
       setItem(STORAGE_KEYS.LEADERSHIP, initialLeadership);
     }
-    if (!localStorage.getItem(STORAGE_KEYS.TEAMS)) {
+    if (!localStorage.getItem(STORAGE_KEYS.TEAMS) && typeof initialTeams !== 'undefined') {
       setItem(STORAGE_KEYS.TEAMS, initialTeams);
     }
-    if (!localStorage.getItem(STORAGE_KEYS.TEAM_MEMBERS)) {
+    if (!localStorage.getItem(STORAGE_KEYS.TEAM_MEMBERS) && typeof initialTeamMembers !== 'undefined') {
       setItem(STORAGE_KEYS.TEAM_MEMBERS, initialTeamMembers);
     }
-    if (!localStorage.getItem(STORAGE_KEYS.EVENTS)) {
+    if (!localStorage.getItem(STORAGE_KEYS.EVENTS) && typeof initialEvents !== 'undefined') {
       setItem(STORAGE_KEYS.EVENTS, initialEvents);
     }
-    if (!localStorage.getItem(STORAGE_KEYS.VISION_MISSION)) {
+    if (!localStorage.getItem(STORAGE_KEYS.VISION_MISSION) && typeof initialVisionMission !== 'undefined') {
       setItem(STORAGE_KEYS.VISION_MISSION, initialVisionMission);
     }
-    if (!localStorage.getItem(STORAGE_KEYS.MEDIA)) {
+    if (!localStorage.getItem(STORAGE_KEYS.MEDIA) && typeof initialMedia !== 'undefined') {
       setItem(STORAGE_KEYS.MEDIA, initialMedia);
     }
-    if (!localStorage.getItem(STORAGE_KEYS.SETTINGS)) {
+    if (!localStorage.getItem(STORAGE_KEYS.SETTINGS) && typeof initialSettings !== 'undefined') {
       setItem(STORAGE_KEYS.SETTINGS, initialSettings);
     }
     if (!localStorage.getItem(STORAGE_KEYS.AUDIT_LOGS)) {
@@ -70,7 +82,80 @@ const StorageService = {
     }
   },
 
-  // --- Users ---
+  // ==========================================
+  // --- HYDRATION FROM REAL-TIME BACKEND ---
+  // ==========================================
+  hydrateLeadership(list) {
+    if (Array.isArray(list)) {
+      liveState.leadership = list;
+      setItem(STORAGE_KEYS.LEADERSHIP, list);
+    }
+  },
+
+  hydrateTeams(list) {
+    if (Array.isArray(list)) {
+      liveState.teams = list;
+      setItem(STORAGE_KEYS.TEAMS, list);
+    }
+  },
+
+  hydrateTeamMembers(list) {
+    if (Array.isArray(list)) {
+      liveState.teamMembers = list;
+      setItem(STORAGE_KEYS.TEAM_MEMBERS, list);
+    }
+  },
+
+  hydrateEvents(list) {
+    if (Array.isArray(list)) {
+      liveState.events = list;
+      setItem(STORAGE_KEYS.EVENTS, list);
+    }
+  },
+
+  hydrateVisionMission(data) {
+    if (data && typeof data === 'object') {
+      liveState.visionMission = data;
+      setItem(STORAGE_KEYS.VISION_MISSION, data);
+    }
+  },
+
+  hydrateMedia(list) {
+    if (Array.isArray(list)) {
+      liveState.media = list;
+      setItem(STORAGE_KEYS.MEDIA, list);
+    }
+  },
+
+  hydrateSettings(data) {
+    if (data && typeof data === 'object') {
+      liveState.settings = data;
+      setItem(STORAGE_KEYS.SETTINGS, data);
+    }
+  },
+
+  hydrateAuditLogs(list) {
+    if (Array.isArray(list)) {
+      liveState.auditLogs = list;
+      setItem(STORAGE_KEYS.AUDIT_LOGS, list);
+    }
+  },
+
+  hydrateAll(db) {
+    if (!db || typeof db !== 'object') return;
+    if (db.leadership) this.hydrateLeadership(db.leadership);
+    if (db.teams) this.hydrateTeams(db.teams);
+    if (db.teamMembers) this.hydrateTeamMembers(db.teamMembers);
+    if (db.events) this.hydrateEvents(db.events);
+    if (db.visionMission) this.hydrateVisionMission(db.visionMission);
+    if (db.media) this.hydrateMedia(db.media);
+    if (db.settings) this.hydrateSettings(db.settings);
+    if (db.auditLogs) this.hydrateAuditLogs(db.auditLogs);
+  },
+
+  // ==========================================
+  // --- USERS ---
+  // ==========================================
   getUsers() {
     return getItem(STORAGE_KEYS.USERS, []);
   },
@@ -101,12 +186,15 @@ const StorageService = {
     }
   },
 
-  // --- Leadership ---
+  // ==========================================
+  // --- LEADERSHIP ---
+  // ==========================================
   getLeadership() {
-    if (typeof liveLeadership !== 'undefined' && Array.isArray(liveLeadership) && liveLeadership.length > 0) {
-      return [...liveLeadership].sort((a, b) => (a.order || 0) - (b.order || 0));
+    if (liveState.leadership && Array.isArray(liveState.leadership) && liveState.leadership.length > 0) {
+      return [...liveState.leadership].sort((a, b) => (a.order || 0) - (b.order || 0));
     }
-    return getItem(STORAGE_KEYS.LEADERSHIP, initialLeadership)
+    const defaultData = typeof initialLeadership !== 'undefined' ? initialLeadership : [];
+    return getItem(STORAGE_KEYS.LEADERSHIP, defaultData)
       .sort((a, b) => (a.order || 0) - (b.order || 0));
   },
 
@@ -119,7 +207,8 @@ const StorageService = {
     } else {
       list[idx] = member;
     }
-    setItem(STORAGE_KEYS.LEADERSHIP, list);
+    list.sort((a, b) => (a.order || 0) - (b.order || 0));
+    this.hydrateLeadership(list);
     this.addAuditLog(
       isNew ? 'Added Leadership Member' : 'Updated Leadership Member',
       `${member.position}: ${member.name}`,
@@ -131,16 +220,22 @@ const StorageService = {
     const list = this.getLeadership();
     const target = list.find(m => m.id === id);
     const filtered = list.filter(m => m.id !== id);
-    setItem(STORAGE_KEYS.LEADERSHIP, filtered);
+    this.hydrateLeadership(filtered);
     if (target) {
       this.addAuditLog('Deleted Leadership Member', `${target.position}: ${target.name}`, authorityEmail);
     }
   },
 
-  // --- Teams ---
+  // ==========================================
+  // --- TEAMS ---
+  // ==========================================
   getTeams() {
-    return getItem(STORAGE_KEYS.TEAMS, initialTeams)
-      .sort((a, b) => a.order - b.order);
+    if (liveState.teams && Array.isArray(liveState.teams) && liveState.teams.length > 0) {
+      return [...liveState.teams].sort((a, b) => (a.order || 0) - (b.order || 0));
+    }
+    const defaultData = typeof initialTeams !== 'undefined' ? initialTeams : [];
+    return getItem(STORAGE_KEYS.TEAMS, defaultData)
+      .sort((a, b) => (a.order || 0) - (b.order || 0));
   },
 
   saveTeam(team, authorityEmail) {
@@ -152,7 +247,8 @@ const StorageService = {
     } else {
       list[idx] = team;
     }
-    setItem(STORAGE_KEYS.TEAMS, list);
+    list.sort((a, b) => (a.order || 0) - (b.order || 0));
+    this.hydrateTeams(list);
     this.addAuditLog(
       isNew ? 'Created Team Division' : 'Updated Team Division',
       team.name,
@@ -164,15 +260,21 @@ const StorageService = {
     const list = this.getTeams();
     const target = list.find(t => t.id === id);
     const filtered = list.filter(t => t.id !== id);
-    setItem(STORAGE_KEYS.TEAMS, filtered);
+    this.hydrateTeams(filtered);
     if (target) {
       this.addAuditLog('Deleted Team Division', target.name, authorityEmail);
     }
   },
 
-  // --- Team Members ---
+  // ==========================================
+  // --- TEAM MEMBERS ---
+  // ==========================================
   getTeamMembers() {
-    return getItem(STORAGE_KEYS.TEAM_MEMBERS, initialTeamMembers);
+    if (liveState.teamMembers && Array.isArray(liveState.teamMembers) && liveState.teamMembers.length > 0) {
+      return [...liveState.teamMembers];
+    }
+    const defaultData = typeof initialTeamMembers !== 'undefined' ? initialTeamMembers : [];
+    return getItem(STORAGE_KEYS.TEAM_MEMBERS, defaultData);
   },
 
   saveTeamMember(member, authorityEmail) {
@@ -184,7 +286,7 @@ const StorageService = {
     } else {
       list[idx] = member;
     }
-    setItem(STORAGE_KEYS.TEAM_MEMBERS, list);
+    this.hydrateTeamMembers(list);
     this.addAuditLog(
       isNew ? 'Added Team Member' : 'Updated Team Member',
       `${member.name} (${member.position})`,
@@ -196,15 +298,21 @@ const StorageService = {
     const list = this.getTeamMembers();
     const target = list.find(m => m.id === id);
     const filtered = list.filter(m => m.id !== id);
-    setItem(STORAGE_KEYS.TEAM_MEMBERS, filtered);
+    this.hydrateTeamMembers(filtered);
     if (target) {
       this.addAuditLog('Removed Team Member', target.name, authorityEmail);
     }
   },
 
-  // --- Events ---
+  // ==========================================
+  // --- EVENTS ---
+  // ==========================================
   getEvents() {
-    return getItem(STORAGE_KEYS.EVENTS, initialEvents);
+    if (liveState.events && Array.isArray(liveState.events) && liveState.events.length > 0) {
+      return [...liveState.events];
+    }
+    const defaultData = typeof initialEvents !== 'undefined' ? initialEvents : [];
+    return getItem(STORAGE_KEYS.EVENTS, defaultData);
   },
 
   getEventById(id) {
@@ -220,7 +328,7 @@ const StorageService = {
     } else {
       list[idx] = event;
     }
-    setItem(STORAGE_KEYS.EVENTS, list);
+    this.hydrateEvents(list);
     this.addAuditLog(
       isNew ? 'Created Event/Session' : 'Updated Event/Session',
       event.name,
@@ -233,7 +341,7 @@ const StorageService = {
     const idx = list.findIndex(e => e.id === id);
     if (idx >= 0) {
       list[idx].status = status;
-      setItem(STORAGE_KEYS.EVENTS, list);
+      this.hydrateEvents(list);
       this.addAuditLog('Updated Event Status', `${list[idx].name} -> ${status}`, authorityEmail);
     }
   },
@@ -242,25 +350,37 @@ const StorageService = {
     const list = this.getEvents();
     const target = list.find(e => e.id === id);
     const filtered = list.filter(e => e.id !== id);
-    setItem(STORAGE_KEYS.EVENTS, filtered);
+    this.hydrateEvents(filtered);
     if (target) {
       this.addAuditLog('Deleted Event', target.name, authorityEmail);
     }
   },
 
-  // --- Vision & Mission ---
+  // ==========================================
+  // --- VISION & MISSION ---
+  // ==========================================
   getVisionMission() {
-    return getItem(STORAGE_KEYS.VISION_MISSION, initialVisionMission);
+    if (liveState.visionMission && typeof liveState.visionMission === 'object') {
+      return liveState.visionMission;
+    }
+    const defaultData = typeof initialVisionMission !== 'undefined' ? initialVisionMission : {};
+    return getItem(STORAGE_KEYS.VISION_MISSION, defaultData);
   },
 
   saveVisionMission(data, authorityEmail) {
-    setItem(STORAGE_KEYS.VISION_MISSION, data);
+    this.hydrateVisionMission(data);
     this.addAuditLog('Updated Vision & Mission Charter', 'Official Charter Directives', authorityEmail);
   },
 
-  // --- Media Gallery ---
+  // ==========================================
+  // --- MEDIA GALLERY ---
+  // ==========================================
   getMedia() {
-    return getItem(STORAGE_KEYS.MEDIA, initialMedia);
+    if (liveState.media && Array.isArray(liveState.media) && liveState.media.length > 0) {
+      return [...liveState.media];
+    }
+    const defaultData = typeof initialMedia !== 'undefined' ? initialMedia : [];
+    return getItem(STORAGE_KEYS.MEDIA, defaultData);
   },
 
   saveMedia(item, authorityEmail) {
@@ -272,7 +392,7 @@ const StorageService = {
     } else {
       list[idx] = item;
     }
-    setItem(STORAGE_KEYS.MEDIA, list);
+    this.hydrateMedia(list);
     this.addAuditLog(
       isNew ? 'Uploaded Gallery Media' : 'Updated Gallery Media',
       item.title,
@@ -284,28 +404,39 @@ const StorageService = {
     const list = this.getMedia();
     const target = list.find(m => m.id === id);
     const filtered = list.filter(m => m.id !== id);
-    setItem(STORAGE_KEYS.MEDIA, filtered);
+    this.hydrateMedia(filtered);
     if (target) {
       this.addAuditLog('Deleted Gallery Media', target.title, authorityEmail);
     }
   },
 
-  // --- Website Settings ---
+  // ==========================================
+  // --- SETTINGS ---
+  // ==========================================
   getSettings() {
-    return getItem(STORAGE_KEYS.SETTINGS, initialSettings);
+    if (liveState.settings && typeof liveState.settings === 'object') {
+      return liveState.settings;
+    }
+    const defaultData = typeof initialSettings !== 'undefined' ? initialSettings : {};
+    return getItem(STORAGE_KEYS.SETTINGS, defaultData);
   },
 
   saveSettings(settings, authorityEmail) {
-    setItem(STORAGE_KEYS.SETTINGS, settings);
+    this.hydrateSettings(settings);
     this.addAuditLog('Updated Club Website Settings', 'General Configuration', authorityEmail);
   },
 
-  // --- Audit Logs ---
+  // ==========================================
+  // --- AUDIT LOGS ---
+  // ==========================================
   getAuditLogs() {
+    if (liveState.auditLogs && Array.isArray(liveState.auditLogs) && liveState.auditLogs.length > 0) {
+      return [...liveState.auditLogs];
+    }
     return getItem(STORAGE_KEYS.AUDIT_LOGS, []);
   },
 
-  addAuditLog(action, affectedItem, authorityEmail, details) {
+  addAuditLog(action, affectedItem, authorityEmail, details = '') {
     const logs = this.getAuditLogs();
     const newLog = {
       id: `log-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
@@ -316,13 +447,12 @@ const StorageService = {
       details: details || ''
     };
     logs.unshift(newLog);
-    // Keep max 200 logs
     if (logs.length > 200) logs.pop();
-    setItem(STORAGE_KEYS.AUDIT_LOGS, logs);
+    this.hydrateAuditLogs(logs);
   },
 
   clearAuditLogs(authorityEmail) {
-    setItem(STORAGE_KEYS.AUDIT_LOGS, []);
+    this.hydrateAuditLogs([]);
     this.addAuditLog('Audit Log Purge', 'System Logs', authorityEmail, 'Authority purged history logs.');
   }
 };

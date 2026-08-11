@@ -228,10 +228,11 @@
     <script src="js/data.js"></script>
     <script src="js/api.js"></script>
     <script src="js/storage.js"></script>
+    <script src="js/realtime.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/main.js"></script>
     <script>
-      document.addEventListener('DOMContentLoaded', () => {
+      function renderMemberAccount() {
         const user = AuthService.getCurrentUser();
         if (!user) {
           showToast('Please sign in to access your member dashboard.', 'info');
@@ -242,16 +243,32 @@
         const profile = StorageService.getUserById(user.uid);
         const settings = StorageService.getSettings();
 
-        document.getElementById('member-profile-name').innerText = user.fullName;
-        document.getElementById('member-profile-email').innerText = user.email;
+        const nameEl = document.getElementById('member-profile-name');
+        const emailEl = document.getElementById('member-profile-email');
+        if (nameEl) nameEl.innerText = user.fullName;
+        if (emailEl) emailEl.innerText = user.email;
         if (profile) {
-          document.getElementById('member-profile-reg').innerText = profile.registerNumber || 'N/A';
-          document.getElementById('member-profile-dept-badge').innerText = `${profile.department || 'ECE'} • ${profile.year || 'Student'}`;
-          document.getElementById('member-profile-team').innerText = profile.team || 'General Member (Unassigned)';
+          const regEl = document.getElementById('member-profile-reg');
+          const deptEl = document.getElementById('member-profile-dept-badge');
+          const teamEl = document.getElementById('member-profile-team');
+          if (regEl) regEl.innerText = profile.registerNumber || 'N/A';
+          if (deptEl) deptEl.innerText = `${profile.department || 'ECE'} • ${profile.year || 'Student'}`;
+          if (teamEl) teamEl.innerText = profile.team || 'General Member (Unassigned)';
         }
 
-        if (settings.instagramUrl) document.getElementById('member-insta-link').href = settings.instagramUrl;
-        if (settings.whatsappUrl) document.getElementById('member-wa-link').href = settings.whatsappUrl;
+        const instaEl = document.getElementById('member-insta-link');
+        const waEl = document.getElementById('member-wa-link');
+        if (instaEl && settings.instagramUrl) instaEl.href = settings.instagramUrl;
+        if (waEl && settings.whatsappUrl) waEl.href = settings.whatsappUrl;
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        renderMemberAccount();
+
+        // Listen for Real-Time synchronization events
+        window.addEventListener('club-realtime-update', () => {
+          renderMemberAccount();
+        });
       });
     </script>
   </body>

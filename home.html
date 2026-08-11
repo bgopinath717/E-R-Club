@@ -319,6 +319,7 @@
     <script src="js/data.js"></script>
     <script src="js/api.js"></script>
     <script src="js/storage.js"></script>
+    <script src="js/realtime.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/main.js"></script>
     <script>
@@ -333,7 +334,9 @@
         const leadGrid = document.getElementById('home-leadership-grid');
         if (!leadGrid) return;
 
-        leadGrid.innerHTML = leadership.map(l => {
+        const list = Array.isArray(leadership) && leadership.length > 0 ? leadership : StorageService.getLeadership();
+
+        leadGrid.innerHTML = list.map(l => {
           const hasPhoto = !!(l.photoUrl && typeof l.photoUrl === 'string' && l.photoUrl.trim());
           const photoHtml = hasPhoto
             ? `<img src="${l.photoUrl}" alt="${l.name}" class="leader-card-img">`
@@ -364,37 +367,14 @@
         }).join('');
       }
 
-      async function refreshLeadership() {
-        try {
-          const liveLeadership = await ApiService.getAuthority();
-          if (liveLeadership && liveLeadership.length > 0) {
-            renderLeadershipRoster(liveLeadership);
-          }
-        } catch (err) {
-          console.warn('Error refreshing live leadership roster:', err);
-        }
-      }
-
-      document.addEventListener('DOMContentLoaded', async () => {
-        // Initial render with fallback immediately
-        renderLeadershipRoster(initialLeadership);
-
-        // Fetch live database leadership from central backend
-        await refreshLeadership();
-
-        // Refresh on window focus so switching tabs/devices updates instantly
-        window.addEventListener('focus', () => {
-          refreshLeadership();
-        });
-
-        // Load Teams
-        const teams = StorageService.getTeams();
+      function renderTeamsGrid(teamsList) {
+        const teams = Array.isArray(teamsList) && teamsList.length > 0 ? teamsList : StorageService.getTeams();
         const teamsGrid = document.getElementById('home-teams-grid');
         if (teamsGrid) {
           teamsGrid.innerHTML = teams.map(t => `
             <div class="team-card">
               <div>
-                <span class="badge badge-light">DIVISION 0${t.order}</span>
+                <span class="badge badge-light">DIVISION 0${t.order || 1}</span>
                 <h3 style="font-size: 1.35rem; font-weight: 900; text-transform: uppercase; margin: 0.5rem 0;">${t.name}</h3>
                 <p style="font-size: 0.85rem; color: var(--color-text-muted); line-height: 1.6;">${t.description}</p>
               </div>
@@ -405,20 +385,50 @@
             </div>
           `).join('');
         }
+      }
 
-        // Load Vision Mission About Text
-        const vm = StorageService.getVisionMission();
+      function renderAboutStatement(vmData) {
+        const vm = vmData || StorageService.getVisionMission();
         const aboutEl = document.getElementById('home-about-text');
         if (aboutEl && vm.about) {
           aboutEl.innerText = vm.about;
         }
+      }
 
-        // Load Settings Links
-        const settings = StorageService.getSettings();
+      function renderSettingsLinks(settingsData) {
+        const settings = settingsData || StorageService.getSettings();
         const instaEl = document.getElementById('footer-insta-link');
         const waEl = document.getElementById('footer-wa-link');
         if (instaEl && settings.instagramUrl) instaEl.href = settings.instagramUrl;
         if (waEl && settings.whatsappUrl) waEl.href = settings.whatsappUrl;
+      }
+
+      function refreshAllHomeViews() {
+        renderLeadershipRoster();
+        renderTeamsGrid();
+        renderAboutStatement();
+        renderSettingsLinks();
+      }
+
+      document.addEventListener('DOMContentLoaded', async () => {
+        // Initial render immediately
+        refreshAllHomeViews();
+
+        // Listen for Real-Time synchronization events (SSE / BroadcastChannel / Storage)
+        window.addEventListener('club-realtime-update', (event) => {
+          const detail = event.detail || {};
+          if (detail.type === 'leadership:updated' || detail.type === 'leadership:photo_updated') {
+            renderLeadershipRoster(detail.data);
+          } else if (detail.type === 'teams:updated') {
+            renderTeamsGrid(detail.data);
+          } else if (detail.type === 'visionMission:updated') {
+            renderAboutStatement(detail.data);
+          } else if (detail.type === 'settings:updated') {
+            renderSettingsLinks(detail.data);
+          } else {
+            refreshAllHomeViews();
+          }
+        });
       });
     </script>
   </body>

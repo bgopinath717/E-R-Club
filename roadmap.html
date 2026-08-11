@@ -160,20 +160,21 @@
     <script src="js/data.js"></script>
     <script src="js/api.js"></script>
     <script src="js/storage.js"></script>
+    <script src="js/realtime.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/main.js"></script>
     <script>
-      document.addEventListener('DOMContentLoaded', () => {
-        const events = StorageService.getEvents();
-        const settings = StorageService.getSettings();
-
-        // Update schedule note
+      function renderRoadmapSettings(settingsData) {
+        const settings = settingsData || StorageService.getSettings();
         const noteEl = document.getElementById('roadmap-schedule-note');
         const badgeEl = document.getElementById('roadmap-schedule-badge');
         if (noteEl && settings.weeklyScheduleNote) noteEl.innerText = settings.weeklyScheduleNote;
-        if (badgeEl) badgeEl.innerText = `Activity: ${settings.activityDay} • Release: ${settings.releaseDay}`;
+        if (badgeEl) badgeEl.innerText = `Activity: ${settings.activityDay || 'Wednesday'} • Release: ${settings.releaseDay || 'Sunday'}`;
+      }
 
-        // Helper date sorting
+      function renderRoadmapTimeline(eventsList) {
+        const events = Array.isArray(eventsList) && eventsList.length > 0 ? eventsList : StorageService.getEvents();
+
         const parseEventDate = (evt) => {
           if (!evt.date) return 0;
           const parsed = Date.parse(evt.date);
@@ -249,6 +250,24 @@
             `;
           }).join('');
         }
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        renderRoadmapSettings();
+        renderRoadmapTimeline();
+
+        // Listen for Real-Time synchronization events
+        window.addEventListener('club-realtime-update', (event) => {
+          const detail = event.detail || {};
+          if (detail.type === 'events:updated') {
+            renderRoadmapTimeline(detail.data);
+          } else if (detail.type === 'settings:updated') {
+            renderRoadmapSettings(detail.data);
+          } else {
+            renderRoadmapSettings();
+            renderRoadmapTimeline();
+          }
+        });
       });
 
       function openEventDetails(eventId) {

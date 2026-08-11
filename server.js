@@ -4,6 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import authorityHandler from './api/authority.js';
 import photoHandler from './api/authority/photo.js';
+import dataHandler from './api/data.js';
+import { handleRealtimeConnection } from './api/_realtime.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -25,16 +27,27 @@ const MIME_TYPES = {
 const server = http.createServer(async (req, res) => {
   const urlPath = req.url.split('?')[0];
 
-  // API Routes
+  // 1. Real-Time Server-Sent Events (SSE) Stream
+  if (urlPath === '/api/realtime' || urlPath === '/api/events') {
+    return handleRealtimeConnection(req, res);
+  }
+
+  // 2. Full Central Data API
+  if (urlPath === '/api/data' || urlPath === '/api/portal-data') {
+    return dataHandler(req, res);
+  }
+
+  // 3. Authority Photo API
   if (urlPath === '/api/authority/photo' || urlPath === '/api/photo') {
     return photoHandler(req, res);
   }
 
+  // 4. Authority Profiles API
   if (urlPath === '/api/authority' || urlPath === '/api/authority/') {
     return authorityHandler(req, res);
   }
 
-  // Static File Serving
+  // 5. Static File Serving
   let reqPath = urlPath;
   if (reqPath === '/') reqPath = '/index.html';
 
@@ -50,11 +63,17 @@ const server = http.createServer(async (req, res) => {
     const ext = path.extname(filePath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
 
-    res.writeHead(200, { 'Content-Type': contentType });
+    // Disable caching for HTML/JS/CSS to ensure instant updates during pairing
+    res.writeHead(200, {
+      'Content-Type': contentType,
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+      'Pragma': 'no-cache',
+      'Expires': '0'
+    });
     fs.createReadStream(filePath).pipe(res);
   });
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Server running at http://localhost:${PORT}/`);
+  console.log(`Embedded & Robotics Club Server running at http://localhost:${PORT}/`);
 });
