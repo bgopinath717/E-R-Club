@@ -398,10 +398,10 @@ function ensureLocalDir() {
   }
 }
 
-// Global Cloud KV support
+// Global Cloud KV / Upstash Redis support
 const CLOUD_SYNC_KEY = 'srm_er_club_full_db_v2';
-const CLOUD_SYNC_URL = process.env.KV_REST_API_URL || process.env.CENTRAL_DB_URL || null;
-const CLOUD_SYNC_TOKEN = process.env.KV_REST_API_TOKEN || process.env.CENTRAL_DB_TOKEN || null;
+const CLOUD_SYNC_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || process.env.CENTRAL_DB_URL || null;
+const CLOUD_SYNC_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || process.env.CENTRAL_DB_TOKEN || null;
 
 async function fetchFromCloudKV() {
   if (!CLOUD_SYNC_URL || !CLOUD_SYNC_TOKEN) return null;
@@ -412,7 +412,7 @@ async function fetchFromCloudKV() {
     });
     if (res.ok) {
       const json = await res.json();
-      if (json && json.result) {
+      if (json && json.result !== null && json.result !== undefined) {
         return typeof json.result === 'string' ? JSON.parse(json.result) : json.result;
       }
     }
@@ -424,16 +424,29 @@ async function fetchFromCloudKV() {
 
 async function saveToCloudKV(data) {
   if (!CLOUD_SYNC_URL || !CLOUD_SYNC_TOKEN) return false;
+  const payloadStr = JSON.stringify(data);
   try {
-    const res = await fetch(`${CLOUD_SYNC_URL}/set/${CLOUD_SYNC_KEY}`, {
+    // 1. Try standard REST command array format (native Upstash Redis)
+    const res1 = await fetch(CLOUD_SYNC_URL, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${CLOUD_SYNC_TOKEN}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ value: JSON.stringify(data) })
+      body: JSON.stringify(['SET', CLOUD_SYNC_KEY, payloadStr])
     });
-    return res.ok;
+    if (res1.ok) return true;
+
+    // 2. Fallback to /set endpoint
+    const res2 = await fetch(`${CLOUD_SYNC_URL}/set/${CLOUD_SYNC_KEY}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${CLOUD_SYNC_TOKEN}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ value: payloadStr })
+    });
+    return res2.ok;
   } catch (err) {
     console.error('Cloud KV save error:', err);
     return false;
@@ -451,7 +464,7 @@ function getDefaultDatabase() {
     settings: { ...INITIAL_SETTINGS },
     auditLogs: [...INITIAL_AUDIT_LOGS],
     users: [],
-    updatedAt: new Date().toISOString()
+    updatedAt: '2026-08-01T00:00:00.000Z' // Static base timestamp so user local edits are never overwritten
   };
 }
 
