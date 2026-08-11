@@ -2,7 +2,7 @@
   "leadership": [
     {
       "id": "lead-1",
-      "name": "Dr. Arun Kumar",
+      "name": "Ramesh",
       "position": "President & Research Director",
       "department": "Electronics & Communication Engineering",
       "classYear": "Final Year",
@@ -11,12 +11,12 @@
       "bio": "President of Embedded & Robotics Club (E&R Club), leading technical initiatives.",
       "photoUrl": null,
       "order": 1,
-      "updatedAt": "2026-08-11T03:55:55.331Z",
+      "updatedAt": "2026-08-11T11:54:00.208Z",
       "authorityEmail": "authority@srmist.edu.in"
     },
     {
       "id": "lead-2",
-      "name": "Sujithkant",
+      "name": "Sujithkanth",
       "position": "Vice President",
       "department": "Robotics Engineering",
       "classYear": "Third Year",
@@ -25,7 +25,7 @@
       "bio": "Vice President of E&R Club, coordinating inter-team operations, technical workshops, and competitive robotics activities.",
       "photoUrl": null,
       "order": 2,
-      "updatedAt": "2026-08-11T01:02:34.931Z",
+      "updatedAt": "2026-08-11T11:54:15.368Z",
       "authorityEmail": "authority@srmist.edu.in"
     },
     {
@@ -47,11 +47,11 @@
     {
       "id": "team-embedded",
       "name": "EMBEDDED SYSTEMS & ADVANCED IOT",
-      "description": "Advanced real-time embedded firmware, ARM Cortex, and IoT hardware.",
+      "description": "Updated test division description verified on disk.",
       "responsibilities": [
         "Firmware Development",
         "RTOS Architecture",
-        "Hardware Interfacing"
+        "Testing Automation"
       ],
       "order": 1
     },
@@ -108,12 +108,12 @@
     {
       "id": "tm-1",
       "teamId": "team-embedded",
-      "name": "Embedded Team Lead",
-      "position": "Team Head",
+      "name": "Vikram Raghavan (Division Head)",
+      "position": "Division Lead",
       "photoUrl": "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=500&auto=format&fit=crop&q=80",
       "classYear": "Final Year",
       "department": "ECE",
-      "email": "embedded.head@srmist.edu.in",
+      "email": "vikram.embedded@srmist.edu.in",
       "phone": "+91 98765 11001",
       "isHead": true
     },
@@ -353,6 +353,46 @@
   },
   "auditLogs": [
     {
+      "id": "log-1786449255385-76ibi",
+      "action": "Updated Leadership Officer",
+      "affectedItem": "Vice President: Sujithkanth",
+      "timestamp": "2026-08-11T11:54:15.385Z",
+      "authorityEmail": "authority@srmist.edu.in",
+      "details": ""
+    },
+    {
+      "id": "log-1786449240230-isaq5",
+      "action": "Updated Leadership Officer",
+      "affectedItem": "President & Research Director: Ramesh",
+      "timestamp": "2026-08-11T11:54:00.230Z",
+      "authorityEmail": "authority@srmist.edu.in",
+      "details": ""
+    },
+    {
+      "id": "log-1786448997430-zj6qc",
+      "action": "Updated Leadership Officer",
+      "affectedItem": "President & Research Director: Dr. Arun Kumar (Official President 2026)",
+      "timestamp": "2026-08-11T11:49:57.430Z",
+      "authorityEmail": "authority@srmist.edu.in",
+      "details": ""
+    },
+    {
+      "id": "log-1786448821820-8z1ie",
+      "action": "Saved Team Member",
+      "affectedItem": "Vikram Raghavan (Division Head)",
+      "timestamp": "2026-08-11T11:47:01.820Z",
+      "authorityEmail": "admin@srmist.edu.in",
+      "details": ""
+    },
+    {
+      "id": "log-1786448821779-miswt",
+      "action": "Updated Leadership Officer",
+      "affectedItem": "President & Research Director: Dr. Arun Kumar (ECE Research Lead)",
+      "timestamp": "2026-08-11T11:47:01.779Z",
+      "authorityEmail": "president.er@srmist.edu.in",
+      "details": ""
+    },
+    {
       "id": "log-1",
       "action": "System Initialization",
       "affectedItem": "E&R Club Central Database",
@@ -362,5 +402,5 @@
     }
   ],
   "users": [],
-  "updatedAt": "2026-08-11T03:55:55.331Z"
+  "updatedAt": "2026-08-11T11:54:15.385Z"
 }

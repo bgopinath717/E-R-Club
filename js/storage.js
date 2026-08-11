@@ -12,7 +12,8 @@ const STORAGE_KEYS = {
   VISION_MISSION: 'er_club_vision_mission',
   MEDIA: 'er_club_media',
   AUDIT_LOGS: 'er_club_audit_logs',
-  SETTINGS: 'er_club_settings'
+  SETTINGS: 'er_club_settings',
+  TIMESTAMPS: 'er_club_entity_timestamps'
 };
 
 function getItem(key, defaultValue) {
@@ -33,7 +34,7 @@ function setItem(key, value) {
   }
 }
 
-// In-memory live mirror of database state
+// In-memory mirror of state
 let liveState = {
   leadership: null,
   teams: null,
@@ -81,80 +82,146 @@ const StorageService = {
           }
         ]);
       }
+
+      this.reloadFromLocalStorage();
     } catch (err) {
       console.warn('Storage initialization warning:', err);
     }
   },
 
   // ==========================================
+  // --- TIMESTAMPS & VERSIONING ---
+  // ==========================================
+  getTimestamp(entity) {
+    const timestamps = getItem(STORAGE_KEYS.TIMESTAMPS, {});
+    return timestamps[entity] || 0;
+  },
+
+  setTimestamp(entity, timestamp = Date.now()) {
+    const timestamps = getItem(STORAGE_KEYS.TIMESTAMPS, {});
+    timestamps[entity] = typeof timestamp === 'number' ? timestamp : new Date(timestamp).getTime() || Date.now();
+    setItem(STORAGE_KEYS.TIMESTAMPS, timestamps);
+  },
+
+  // ==========================================
+  // --- SYNC / RELOAD FROM LOCALSTORAGE ---
+  // ==========================================
+  reloadFromLocalStorage() {
+    liveState.leadership = getItem(STORAGE_KEYS.LEADERSHIP, typeof initialLeadership !== 'undefined' ? initialLeadership : []);
+    liveState.teams = getItem(STORAGE_KEYS.TEAMS, typeof initialTeams !== 'undefined' ? initialTeams : []);
+    liveState.teamMembers = getItem(STORAGE_KEYS.TEAM_MEMBERS, typeof initialTeamMembers !== 'undefined' ? initialTeamMembers : []);
+    liveState.events = getItem(STORAGE_KEYS.EVENTS, typeof initialEvents !== 'undefined' ? initialEvents : []);
+    liveState.visionMission = getItem(STORAGE_KEYS.VISION_MISSION, typeof initialVisionMission !== 'undefined' ? initialVisionMission : {});
+    liveState.media = getItem(STORAGE_KEYS.MEDIA, typeof initialMedia !== 'undefined' ? initialMedia : []);
+    liveState.settings = getItem(STORAGE_KEYS.SETTINGS, typeof initialSettings !== 'undefined' ? initialSettings : {});
+    liveState.auditLogs = getItem(STORAGE_KEYS.AUDIT_LOGS, []);
+  },
+
+  // ==========================================
   // --- HYDRATION FROM REAL-TIME BACKEND ---
   // ==========================================
-  hydrateLeadership(list) {
-    if (Array.isArray(list)) {
-      liveState.leadership = list;
-      setItem(STORAGE_KEYS.LEADERSHIP, list);
+  hydrateLeadership(list, timestamp) {
+    if (!Array.isArray(list)) return;
+    const incomingTs = timestamp ? (typeof timestamp === 'number' ? timestamp : new Date(timestamp).getTime() || 0) : 0;
+    const localTs = this.getTimestamp('leadership');
+    if (incomingTs > 0 && localTs > 0 && incomingTs < localTs) {
+      // Reject stale incoming data older than local storage
+      return;
     }
+    liveState.leadership = list;
+    setItem(STORAGE_KEYS.LEADERSHIP, list);
+    this.setTimestamp('leadership', incomingTs || Date.now());
   },
 
-  hydrateTeams(list) {
-    if (Array.isArray(list)) {
-      liveState.teams = list;
-      setItem(STORAGE_KEYS.TEAMS, list);
+  hydrateTeams(list, timestamp) {
+    if (!Array.isArray(list)) return;
+    const incomingTs = timestamp ? (typeof timestamp === 'number' ? timestamp : new Date(timestamp).getTime() || 0) : 0;
+    const localTs = this.getTimestamp('teams');
+    if (incomingTs > 0 && localTs > 0 && incomingTs < localTs) {
+      return;
     }
+    liveState.teams = list;
+    setItem(STORAGE_KEYS.TEAMS, list);
+    this.setTimestamp('teams', incomingTs || Date.now());
   },
 
-  hydrateTeamMembers(list) {
-    if (Array.isArray(list)) {
-      liveState.teamMembers = list;
-      setItem(STORAGE_KEYS.TEAM_MEMBERS, list);
+  hydrateTeamMembers(list, timestamp) {
+    if (!Array.isArray(list)) return;
+    const incomingTs = timestamp ? (typeof timestamp === 'number' ? timestamp : new Date(timestamp).getTime() || 0) : 0;
+    const localTs = this.getTimestamp('teamMembers');
+    if (incomingTs > 0 && localTs > 0 && incomingTs < localTs) {
+      return;
     }
+    liveState.teamMembers = list;
+    setItem(STORAGE_KEYS.TEAM_MEMBERS, list);
+    this.setTimestamp('teamMembers', incomingTs || Date.now());
   },
 
-  hydrateEvents(list) {
-    if (Array.isArray(list)) {
-      liveState.events = list;
-      setItem(STORAGE_KEYS.EVENTS, list);
+  hydrateEvents(list, timestamp) {
+    if (!Array.isArray(list)) return;
+    const incomingTs = timestamp ? (typeof timestamp === 'number' ? timestamp : new Date(timestamp).getTime() || 0) : 0;
+    const localTs = this.getTimestamp('events');
+    if (incomingTs > 0 && localTs > 0 && incomingTs < localTs) {
+      return;
     }
+    liveState.events = list;
+    setItem(STORAGE_KEYS.EVENTS, list);
+    this.setTimestamp('events', incomingTs || Date.now());
   },
 
-  hydrateVisionMission(data) {
-    if (data && typeof data === 'object') {
-      liveState.visionMission = data;
-      setItem(STORAGE_KEYS.VISION_MISSION, data);
+  hydrateVisionMission(data, timestamp) {
+    if (!data || typeof data !== 'object') return;
+    const incomingTs = timestamp ? (typeof timestamp === 'number' ? timestamp : new Date(timestamp).getTime() || 0) : 0;
+    const localTs = this.getTimestamp('visionMission');
+    if (incomingTs > 0 && localTs > 0 && incomingTs < localTs) {
+      return;
     }
+    liveState.visionMission = data;
+    setItem(STORAGE_KEYS.VISION_MISSION, data);
+    this.setTimestamp('visionMission', incomingTs || Date.now());
   },
 
-  hydrateMedia(list) {
-    if (Array.isArray(list)) {
-      liveState.media = list;
-      setItem(STORAGE_KEYS.MEDIA, list);
+  hydrateMedia(list, timestamp) {
+    if (!Array.isArray(list)) return;
+    const incomingTs = timestamp ? (typeof timestamp === 'number' ? timestamp : new Date(timestamp).getTime() || 0) : 0;
+    const localTs = this.getTimestamp('media');
+    if (incomingTs > 0 && localTs > 0 && incomingTs < localTs) {
+      return;
     }
+    liveState.media = list;
+    setItem(STORAGE_KEYS.MEDIA, list);
+    this.setTimestamp('media', incomingTs || Date.now());
   },
 
-  hydrateSettings(data) {
-    if (data && typeof data === 'object') {
-      liveState.settings = data;
-      setItem(STORAGE_KEYS.SETTINGS, data);
+  hydrateSettings(data, timestamp) {
+    if (!data || typeof data !== 'object') return;
+    const incomingTs = timestamp ? (typeof timestamp === 'number' ? timestamp : new Date(timestamp).getTime() || 0) : 0;
+    const localTs = this.getTimestamp('settings');
+    if (incomingTs > 0 && localTs > 0 && incomingTs < localTs) {
+      return;
     }
+    liveState.settings = data;
+    setItem(STORAGE_KEYS.SETTINGS, data);
+    this.setTimestamp('settings', incomingTs || Date.now());
   },
 
-  hydrateAuditLogs(list) {
-    if (Array.isArray(list)) {
-      liveState.auditLogs = list;
-      setItem(STORAGE_KEYS.AUDIT_LOGS, list);
-    }
+  hydrateAuditLogs(list, timestamp) {
+    if (!Array.isArray(list)) return;
+    liveState.auditLogs = list;
+    setItem(STORAGE_KEYS.AUDIT_LOGS, list);
   },
 
-  hydrateAll(db) {
+  hydrateAll(db, timestamp) {
     if (!db || typeof db !== 'object') return;
-    if (db.leadership) this.hydrateLeadership(db.leadership);
-    if (db.teams) this.hydrateTeams(db.teams);
-    if (db.teamMembers) this.hydrateTeamMembers(db.teamMembers);
-    if (db.events) this.hydrateEvents(db.events);
-    if (db.visionMission) this.hydrateVisionMission(db.visionMission);
-    if (db.media) this.hydrateMedia(db.media);
-    if (db.settings) this.hydrateSettings(db.settings);
-    if (db.auditLogs) this.hydrateAuditLogs(db.auditLogs);
+    const ts = timestamp || (db.updatedAt ? new Date(db.updatedAt).getTime() : Date.now());
+    if (db.leadership) this.hydrateLeadership(db.leadership, ts);
+    if (db.teams) this.hydrateTeams(db.teams, ts);
+    if (db.teamMembers) this.hydrateTeamMembers(db.teamMembers, ts);
+    if (db.events) this.hydrateEvents(db.events, ts);
+    if (db.visionMission) this.hydrateVisionMission(db.visionMission, ts);
+    if (db.media) this.hydrateMedia(db.media, ts);
+    if (db.settings) this.hydrateSettings(db.settings, ts);
+    if (db.auditLogs) this.hydrateAuditLogs(db.auditLogs, ts);
   },
 
   // ==========================================
@@ -194,52 +261,55 @@ const StorageService = {
   // --- LEADERSHIP ---
   // ==========================================
   getLeadership() {
-    if (liveState.leadership && Array.isArray(liveState.leadership) && liveState.leadership.length > 0) {
-      return [...liveState.leadership].sort((a, b) => (a.order || 0) - (b.order || 0));
-    }
     const defaultData = typeof initialLeadership !== 'undefined' ? initialLeadership : [];
-    return getItem(STORAGE_KEYS.LEADERSHIP, defaultData)
-      .sort((a, b) => (a.order || 0) - (b.order || 0));
+    const list = getItem(STORAGE_KEYS.LEADERSHIP, defaultData);
+    liveState.leadership = list;
+    return [...list].sort((a, b) => (a.order || 0) - (b.order || 0));
   },
 
   saveLeadership(member, authorityEmail) {
     const list = this.getLeadership();
     const idx = list.findIndex(m => m.id === member.id);
     const isNew = idx < 0;
+    const now = new Date().toISOString();
+    const updatedMember = { ...member, updatedAt: now };
+
     if (isNew) {
-      list.push(member);
+      list.push(updatedMember);
     } else {
-      list[idx] = member;
+      list[idx] = updatedMember;
     }
     list.sort((a, b) => (a.order || 0) - (b.order || 0));
-    this.hydrateLeadership(list);
+    const ts = Date.now();
+    this.hydrateLeadership(list, ts);
     this.addAuditLog(
       isNew ? 'Added Leadership Member' : 'Updated Leadership Member',
       `${member.position}: ${member.name}`,
       authorityEmail
     );
+    return list;
   },
 
   deleteLeadership(id, authorityEmail) {
     const list = this.getLeadership();
     const target = list.find(m => m.id === id);
     const filtered = list.filter(m => m.id !== id);
-    this.hydrateLeadership(filtered);
+    const ts = Date.now();
+    this.hydrateLeadership(filtered, ts);
     if (target) {
       this.addAuditLog('Deleted Leadership Member', `${target.position}: ${target.name}`, authorityEmail);
     }
+    return filtered;
   },
 
   // ==========================================
   // --- TEAMS ---
   // ==========================================
   getTeams() {
-    if (liveState.teams && Array.isArray(liveState.teams) && liveState.teams.length > 0) {
-      return [...liveState.teams].sort((a, b) => (a.order || 0) - (b.order || 0));
-    }
     const defaultData = typeof initialTeams !== 'undefined' ? initialTeams : [];
-    return getItem(STORAGE_KEYS.TEAMS, defaultData)
-      .sort((a, b) => (a.order || 0) - (b.order || 0));
+    const list = getItem(STORAGE_KEYS.TEAMS, defaultData);
+    liveState.teams = list;
+    return [...list].sort((a, b) => (a.order || 0) - (b.order || 0));
   },
 
   saveTeam(team, authorityEmail) {
@@ -252,33 +322,36 @@ const StorageService = {
       list[idx] = team;
     }
     list.sort((a, b) => (a.order || 0) - (b.order || 0));
-    this.hydrateTeams(list);
+    const ts = Date.now();
+    this.hydrateTeams(list, ts);
     this.addAuditLog(
       isNew ? 'Created Team Division' : 'Updated Team Division',
       team.name,
       authorityEmail
     );
+    return list;
   },
 
   deleteTeam(id, authorityEmail) {
     const list = this.getTeams();
     const target = list.find(t => t.id === id);
     const filtered = list.filter(t => t.id !== id);
-    this.hydrateTeams(filtered);
+    const ts = Date.now();
+    this.hydrateTeams(filtered, ts);
     if (target) {
       this.addAuditLog('Deleted Team Division', target.name, authorityEmail);
     }
+    return filtered;
   },
 
   // ==========================================
   // --- TEAM MEMBERS ---
   // ==========================================
   getTeamMembers() {
-    if (liveState.teamMembers && Array.isArray(liveState.teamMembers) && liveState.teamMembers.length > 0) {
-      return [...liveState.teamMembers];
-    }
     const defaultData = typeof initialTeamMembers !== 'undefined' ? initialTeamMembers : [];
-    return getItem(STORAGE_KEYS.TEAM_MEMBERS, defaultData);
+    const list = getItem(STORAGE_KEYS.TEAM_MEMBERS, defaultData);
+    liveState.teamMembers = list;
+    return [...list];
   },
 
   saveTeamMember(member, authorityEmail) {
@@ -290,33 +363,36 @@ const StorageService = {
     } else {
       list[idx] = member;
     }
-    this.hydrateTeamMembers(list);
+    const ts = Date.now();
+    this.hydrateTeamMembers(list, ts);
     this.addAuditLog(
       isNew ? 'Added Team Member' : 'Updated Team Member',
       `${member.name} (${member.position})`,
       authorityEmail
     );
+    return list;
   },
 
   deleteTeamMember(id, authorityEmail) {
     const list = this.getTeamMembers();
     const target = list.find(m => m.id === id);
     const filtered = list.filter(m => m.id !== id);
-    this.hydrateTeamMembers(filtered);
+    const ts = Date.now();
+    this.hydrateTeamMembers(filtered, ts);
     if (target) {
       this.addAuditLog('Removed Team Member', target.name, authorityEmail);
     }
+    return filtered;
   },
 
   // ==========================================
   // --- EVENTS ---
   // ==========================================
   getEvents() {
-    if (liveState.events && Array.isArray(liveState.events) && liveState.events.length > 0) {
-      return [...liveState.events];
-    }
     const defaultData = typeof initialEvents !== 'undefined' ? initialEvents : [];
-    return getItem(STORAGE_KEYS.EVENTS, defaultData);
+    const list = getItem(STORAGE_KEYS.EVENTS, defaultData);
+    liveState.events = list;
+    return [...list];
   },
 
   getEventById(id) {
@@ -332,12 +408,14 @@ const StorageService = {
     } else {
       list[idx] = event;
     }
-    this.hydrateEvents(list);
+    const ts = Date.now();
+    this.hydrateEvents(list, ts);
     this.addAuditLog(
       isNew ? 'Created Event/Session' : 'Updated Event/Session',
       event.name,
       authorityEmail
     );
+    return list;
   },
 
   updateEventStatus(id, status, authorityEmail) {
@@ -345,46 +423,50 @@ const StorageService = {
     const idx = list.findIndex(e => e.id === id);
     if (idx >= 0) {
       list[idx].status = status;
-      this.hydrateEvents(list);
+      const ts = Date.now();
+      this.hydrateEvents(list, ts);
       this.addAuditLog('Updated Event Status', `${list[idx].name} -> ${status}`, authorityEmail);
     }
+    return list;
   },
 
   deleteEvent(id, authorityEmail) {
     const list = this.getEvents();
     const target = list.find(e => e.id === id);
     const filtered = list.filter(e => e.id !== id);
-    this.hydrateEvents(filtered);
+    const ts = Date.now();
+    this.hydrateEvents(filtered, ts);
     if (target) {
       this.addAuditLog('Deleted Event', target.name, authorityEmail);
     }
+    return filtered;
   },
 
   // ==========================================
   // --- VISION & MISSION ---
   // ==========================================
   getVisionMission() {
-    if (liveState.visionMission && typeof liveState.visionMission === 'object') {
-      return liveState.visionMission;
-    }
     const defaultData = typeof initialVisionMission !== 'undefined' ? initialVisionMission : {};
-    return getItem(STORAGE_KEYS.VISION_MISSION, defaultData);
+    const data = getItem(STORAGE_KEYS.VISION_MISSION, defaultData);
+    liveState.visionMission = data;
+    return { ...data };
   },
 
   saveVisionMission(data, authorityEmail) {
-    this.hydrateVisionMission(data);
+    const ts = Date.now();
+    this.hydrateVisionMission(data, ts);
     this.addAuditLog('Updated Vision & Mission Charter', 'Official Charter Directives', authorityEmail);
+    return data;
   },
 
   // ==========================================
   // --- MEDIA GALLERY ---
   // ==========================================
   getMedia() {
-    if (liveState.media && Array.isArray(liveState.media) && liveState.media.length > 0) {
-      return [...liveState.media];
-    }
     const defaultData = typeof initialMedia !== 'undefined' ? initialMedia : [];
-    return getItem(STORAGE_KEYS.MEDIA, defaultData);
+    const list = getItem(STORAGE_KEYS.MEDIA, defaultData);
+    liveState.media = list;
+    return [...list];
   },
 
   saveMedia(item, authorityEmail) {
@@ -396,48 +478,52 @@ const StorageService = {
     } else {
       list[idx] = item;
     }
-    this.hydrateMedia(list);
+    const ts = Date.now();
+    this.hydrateMedia(list, ts);
     this.addAuditLog(
       isNew ? 'Uploaded Gallery Media' : 'Updated Gallery Media',
       item.title,
       authorityEmail
     );
+    return list;
   },
 
   deleteMedia(id, authorityEmail) {
     const list = this.getMedia();
     const target = list.find(m => m.id === id);
     const filtered = list.filter(m => m.id !== id);
-    this.hydrateMedia(filtered);
+    const ts = Date.now();
+    this.hydrateMedia(filtered, ts);
     if (target) {
       this.addAuditLog('Deleted Gallery Media', target.title, authorityEmail);
     }
+    return filtered;
   },
 
   // ==========================================
   // --- SETTINGS ---
   // ==========================================
   getSettings() {
-    if (liveState.settings && typeof liveState.settings === 'object') {
-      return liveState.settings;
-    }
     const defaultData = typeof initialSettings !== 'undefined' ? initialSettings : {};
-    return getItem(STORAGE_KEYS.SETTINGS, defaultData);
+    const data = getItem(STORAGE_KEYS.SETTINGS, defaultData);
+    liveState.settings = data;
+    return { ...data };
   },
 
   saveSettings(settings, authorityEmail) {
-    this.hydrateSettings(settings);
+    const ts = Date.now();
+    this.hydrateSettings(settings, ts);
     this.addAuditLog('Updated Club Website Settings', 'General Configuration', authorityEmail);
+    return settings;
   },
 
   // ==========================================
   // --- AUDIT LOGS ---
   // ==========================================
   getAuditLogs() {
-    if (liveState.auditLogs && Array.isArray(liveState.auditLogs) && liveState.auditLogs.length > 0) {
-      return [...liveState.auditLogs];
-    }
-    return getItem(STORAGE_KEYS.AUDIT_LOGS, []);
+    const list = getItem(STORAGE_KEYS.AUDIT_LOGS, []);
+    liveState.auditLogs = list;
+    return [...list];
   },
 
   addAuditLog(action, affectedItem, authorityEmail, details = '') {
@@ -460,6 +546,11 @@ const StorageService = {
     this.addAuditLog('Audit Log Purge', 'System Logs', authorityEmail, 'Authority purged history logs.');
   }
 };
+
+// Global assignment for non-module script tag environments
+if (typeof window !== 'undefined') {
+  window.StorageService = StorageService;
+}
 
 // Initialize default storage immediately
 StorageService.initStorage();

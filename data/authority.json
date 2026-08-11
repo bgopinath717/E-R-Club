@@ -1,7 +1,7 @@
 [
   {
     "id": "lead-1",
-    "name": "Dr. Arun Kumar",
+    "name": "Ramesh",
     "position": "President & Research Director",
     "department": "Electronics & Communication Engineering",
     "classYear": "Final Year",
@@ -10,12 +10,12 @@
     "bio": "President of Embedded & Robotics Club (E&R Club), leading technical initiatives.",
     "photoUrl": null,
     "order": 1,
-    "updatedAt": "2026-08-11T03:55:55.331Z",
+    "updatedAt": "2026-08-11T11:54:00.208Z",
     "authorityEmail": "authority@srmist.edu.in"
   },
   {
     "id": "lead-2",
-    "name": "Sujithkant",
+    "name": "Sujithkanth",
     "position": "Vice President",
     "department": "Robotics Engineering",
     "classYear": "Third Year",
@@ -24,7 +24,7 @@
     "bio": "Vice President of E&R Club, coordinating inter-team operations, technical workshops, and competitive robotics activities.",
     "photoUrl": null,
     "order": 2,
-    "updatedAt": "2026-08-11T01:02:34.931Z",
+    "updatedAt": "2026-08-11T11:54:15.368Z",
     "authorityEmail": "authority@srmist.edu.in"
   },
   {

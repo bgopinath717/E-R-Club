@@ -16,7 +16,11 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { broadcastRealtimeEvent } from './_realtime.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const INITIAL_AUTHORITY_DATA = [
   {
@@ -379,8 +383,8 @@ const INITIAL_AUDIT_LOGS = [
 // In-memory global store
 let memoryDatabase = null;
 
-// Local file paths
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+// Local file paths (resolved relative to api/ folder)
+const DATA_DIR = path.resolve(__dirname, '..', 'data');
 const CLUB_DB_FILE = path.join(DATA_DIR, 'club_db.json');
 const AUTHORITY_FILE = path.join(DATA_DIR, 'authority.json');
 
@@ -389,8 +393,8 @@ function ensureLocalDir() {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-  } catch {
-    // Ignore read-only environments
+  } catch (err) {
+    console.warn('Could not create data dir:', err?.message);
   }
 }
 

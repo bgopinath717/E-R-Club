@@ -103,6 +103,8 @@ export default async function handler(req, res) {
     let targetId = id;
     let targetAction = action;
 
+    if (action === 'saveLeader' || action === 'saveLeadership') { targetEntity = 'leadership'; targetData = body.leader || body.member || data; targetAction = 'save'; }
+    if (action === 'deleteLeader' || action === 'deleteLeadership') { targetEntity = 'leadership'; targetId = body.id || id; targetAction = 'delete'; }
     if (action === 'saveTeam') { targetEntity = 'teams'; targetData = body.team || data; targetAction = 'save'; }
     if (action === 'deleteTeam') { targetEntity = 'teams'; targetId = body.id || id; targetAction = 'delete'; }
     if (action === 'saveMember') { targetEntity = 'members'; targetData = body.member || data; targetAction = 'save'; }
@@ -114,19 +116,42 @@ export default async function handler(req, res) {
     if (action === 'deleteMedia') { targetEntity = 'media'; targetId = body.id || id; targetAction = 'delete'; }
     if (action === 'saveSettings') { targetEntity = 'settings'; targetData = body.settings || data; targetAction = 'save'; }
 
-    const meta = { authorityEmail: authorityEmail || 'admin@srmist.edu.in', action: targetAction };
+    const meta = { authorityEmail: authorityEmail || 'admin@srmist.edu.in', action: targetAction, timestamp: Date.now() };
 
     // Section-specific mutations
+    if (targetEntity === 'leadership' || targetEntity === 'authority') {
+      if (req.method === 'DELETE' || targetAction === 'delete') {
+        const updated = await DatabaseService.deleteAuthorityProfile(targetId, meta);
+        if (authorityEmail) await DatabaseService.addAuditLog('Deleted Leadership Member', `ID: ${targetId}`, authorityEmail);
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/json');
+        return res.end(JSON.stringify({ success: true, message: 'Officer removed successfully.', data: updated }));
+      } else if (Array.isArray(targetData)) {
+        const updated = await DatabaseService.saveAuthorityProfiles(targetData, meta);
+        if (authorityEmail) await DatabaseService.addAuditLog('Updated Full Leadership Roster', 'All Officers', authorityEmail);
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/json');
+        return res.end(JSON.stringify({ success: true, message: 'Leadership roster saved successfully.', data: updated }));
+      } else {
+        const leaderId = targetData?.id || targetId || `lead-${Date.now()}`;
+        const updated = await DatabaseService.updateAuthorityProfile(leaderId, targetData, meta);
+        if (authorityEmail) await DatabaseService.addAuditLog('Saved Leadership Member', targetData?.name || 'Officer', authorityEmail);
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/json');
+        return res.end(JSON.stringify({ success: true, message: 'Officer updated successfully.', data: updated }));
+      }
+    }
+
     if (targetEntity === 'teams') {
       if (req.method === 'DELETE' || targetAction === 'delete') {
         const updated = await DatabaseService.deleteTeam(targetId, meta);
-        if (authorityEmail) DatabaseService.addAuditLog('Deleted Team Division', `ID: ${targetId}`, authorityEmail);
+        if (authorityEmail) await DatabaseService.addAuditLog('Deleted Team Division', `ID: ${targetId}`, authorityEmail);
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/json');
         return res.end(JSON.stringify({ success: true, message: 'Division removed successfully.', data: updated }));
       } else {
         const updated = await DatabaseService.saveTeam(targetData, meta);
-        if (authorityEmail) DatabaseService.addAuditLog('Saved Team Division', targetData?.name || 'Team', authorityEmail);
+        if (authorityEmail) await DatabaseService.addAuditLog('Saved Team Division', targetData?.name || 'Team', authorityEmail);
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/json');
         return res.end(JSON.stringify({ success: true, message: 'Division saved successfully.', data: updated }));
@@ -136,13 +161,13 @@ export default async function handler(req, res) {
     if (targetEntity === 'members') {
       if (req.method === 'DELETE' || targetAction === 'delete') {
         const updated = await DatabaseService.deleteTeamMember(targetId, meta);
-        if (authorityEmail) DatabaseService.addAuditLog('Removed Team Member', `ID: ${targetId}`, authorityEmail);
+        if (authorityEmail) await DatabaseService.addAuditLog('Removed Team Member', `ID: ${targetId}`, authorityEmail);
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/json');
         return res.end(JSON.stringify({ success: true, message: 'Member removed successfully.', data: updated }));
       } else {
         const updated = await DatabaseService.saveTeamMember(targetData, meta);
-        if (authorityEmail) DatabaseService.addAuditLog('Saved Team Member', targetData?.name || 'Member', authorityEmail);
+        if (authorityEmail) await DatabaseService.addAuditLog('Saved Team Member', targetData?.name || 'Member', authorityEmail);
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/json');
         return res.end(JSON.stringify({ success: true, message: 'Member saved successfully.', data: updated }));
@@ -152,13 +177,13 @@ export default async function handler(req, res) {
     if (targetEntity === 'events') {
       if (req.method === 'DELETE' || targetAction === 'delete') {
         const updated = await DatabaseService.deleteEvent(targetId, meta);
-        if (authorityEmail) DatabaseService.addAuditLog('Deleted Session', `ID: ${targetId}`, authorityEmail);
+        if (authorityEmail) await DatabaseService.addAuditLog('Deleted Session', `ID: ${targetId}`, authorityEmail);
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/json');
         return res.end(JSON.stringify({ success: true, message: 'Session removed successfully.', data: updated }));
       } else {
         const updated = await DatabaseService.saveEvent(targetData, meta);
-        if (authorityEmail) DatabaseService.addAuditLog('Saved Session', targetData?.name || 'Session', authorityEmail);
+        if (authorityEmail) await DatabaseService.addAuditLog('Saved Session', targetData?.name || 'Session', authorityEmail);
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/json');
         return res.end(JSON.stringify({ success: true, message: 'Session saved successfully.', data: updated }));
@@ -167,7 +192,7 @@ export default async function handler(req, res) {
 
     if (targetEntity === 'visionMission') {
       const updated = await DatabaseService.saveVisionMission(targetData, meta);
-      if (authorityEmail) DatabaseService.addAuditLog('Updated Vision & Mission Charter', 'Official Directives', authorityEmail);
+      if (authorityEmail) await DatabaseService.addAuditLog('Updated Vision & Mission Charter', 'Official Directives', authorityEmail);
       res.statusCode = 200;
       res.setHeader('Content-Type', 'application/json');
       return res.end(JSON.stringify({ success: true, message: 'Vision & Mission charter saved successfully.', data: updated }));
@@ -176,13 +201,13 @@ export default async function handler(req, res) {
     if (targetEntity === 'media') {
       if (req.method === 'DELETE' || targetAction === 'delete') {
         const updated = await DatabaseService.deleteMedia(targetId, meta);
-        if (authorityEmail) DatabaseService.addAuditLog('Deleted Media', `ID: ${targetId}`, authorityEmail);
+        if (authorityEmail) await DatabaseService.addAuditLog('Deleted Media', `ID: ${targetId}`, authorityEmail);
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/json');
         return res.end(JSON.stringify({ success: true, message: 'Media removed successfully.', data: updated }));
       } else {
         const updated = await DatabaseService.saveMedia(targetData, meta);
-        if (authorityEmail) DatabaseService.addAuditLog('Uploaded Media', targetData?.title || 'Media Item', authorityEmail);
+        if (authorityEmail) await DatabaseService.addAuditLog('Uploaded Media', targetData?.title || 'Media Item', authorityEmail);
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/json');
         return res.end(JSON.stringify({ success: true, message: 'Media saved successfully.', data: updated }));
@@ -191,7 +216,7 @@ export default async function handler(req, res) {
 
     if (targetEntity === 'settings') {
       const updated = await DatabaseService.saveSettings(targetData, meta);
-      if (authorityEmail) DatabaseService.addAuditLog('Updated Website Settings', 'General Configuration', authorityEmail);
+      if (authorityEmail) await DatabaseService.addAuditLog('Updated Website Settings', 'General Configuration', authorityEmail);
       res.statusCode = 200;
       res.setHeader('Content-Type', 'application/json');
       return res.end(JSON.stringify({ success: true, message: 'Settings saved successfully.', data: updated }));

@@ -411,10 +411,21 @@
       }
 
       document.addEventListener('DOMContentLoaded', async () => {
-        // Initial render immediately
+        // 1. Initial render immediately from local storage
         refreshAllHomeViews();
 
-        // Listen for Real-Time synchronization events (SSE / BroadcastChannel / Storage)
+        // 2. Fetch fresh authority data in background if server is running
+        try {
+          if (typeof ApiService !== 'undefined') {
+            ApiService.getAuthority().then(list => {
+              if (Array.isArray(list) && list.length > 0) {
+                renderLeadershipRoster(list);
+              }
+            }).catch(() => {});
+          }
+        } catch {}
+
+        // 3. Listen for Real-Time synchronization events (SSE / BroadcastChannel / Storage)
         window.addEventListener('club-realtime-update', (event) => {
           const detail = event.detail || {};
           if (detail.type === 'leadership:updated' || detail.type === 'leadership:photo_updated') {

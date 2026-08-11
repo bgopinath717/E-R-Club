@@ -182,15 +182,6 @@
         if (currentTab === 'leadership') {
           liveLeadership = StorageService.getLeadership();
           container.innerHTML = getLeadershipHtml();
-          ApiService.getAuthority().then(apiData => {
-            if (Array.isArray(apiData) && apiData.length > 0) {
-              liveLeadership = apiData;
-              const overlay = document.getElementById('generic-modal-overlay');
-              if (!overlay || !overlay.classList.contains('active')) {
-                container.innerHTML = getLeadershipHtml();
-              }
-            }
-          }).catch(() => {});
           return;
         }
 
@@ -860,9 +851,11 @@
         showToast('Leadership officer updated successfully.');
         await renderCurrentTab();
 
-        // 2. Background API & Cloud Sync
+        // 2. Persist to API & Cloud Sync
         try {
           await ApiService.saveAuthority(member, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+          liveLeadership = StorageService.getLeadership();
+          await renderCurrentTab();
         } catch (err) {
           console.warn('Backend sync warning:', err);
         }
@@ -878,6 +871,8 @@
 
           try {
             await ApiService.deleteAuthority(id, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+            liveLeadership = StorageService.getLeadership();
+            await renderCurrentTab();
           } catch (err) {
             console.warn('Backend sync warning:', err);
           }
@@ -942,9 +937,10 @@
         showToast('Division updated successfully.');
         await renderCurrentTab();
 
-        // 2. Background API & Cloud Sync
+        // 2. Persist to API & Cloud Sync
         try {
           await ApiService.saveTeam(team, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+          await renderCurrentTab();
         } catch (err) {
           console.warn('Backend sync warning:', err);
         }
@@ -959,6 +955,7 @@
 
           try {
             await ApiService.deleteTeam(id, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+            await renderCurrentTab();
           } catch (err) {
             console.warn('Backend sync warning:', err);
           }
@@ -1056,9 +1053,10 @@
         showToast('Team member updated successfully.');
         await renderCurrentTab();
 
-        // 2. Background API & Cloud Sync
+        // 2. Persist to API & Cloud Sync
         try {
           await ApiService.saveMember(tm, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+          await renderCurrentTab();
         } catch (err) {
           console.warn('Backend sync warning:', err);
         }
@@ -1073,6 +1071,7 @@
 
           try {
             await ApiService.deleteMember(id, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+            await renderCurrentTab();
           } catch (err) {
             console.warn('Backend sync warning:', err);
           }
@@ -1186,9 +1185,10 @@
         showToast('Activity session saved successfully.');
         await renderCurrentTab();
 
-        // 2. Background API & Cloud Sync
+        // 2. Persist to API & Cloud Sync
         try {
           await ApiService.saveEvent(event, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+          await renderCurrentTab();
         } catch (err) {
           console.warn('Backend sync warning:', err);
         }
@@ -1206,9 +1206,10 @@
         showToast(`Status set to ${next}`);
         await renderCurrentTab();
 
-        // 2. Background API & Cloud Sync
+        // 2. Persist to API & Cloud Sync
         try {
           await ApiService.saveEvent(updated, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+          await renderCurrentTab();
         } catch (err) {
           console.warn('Backend sync warning:', err);
         }
@@ -1223,6 +1224,7 @@
 
           try {
             await ApiService.deleteEvent(id, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+            await renderCurrentTab();
           } catch (err) {
             console.warn('Backend sync warning:', err);
           }
@@ -1249,9 +1251,10 @@
         showToast('Vision & Mission charter saved successfully.');
         await renderCurrentTab();
 
-        // 2. Background API & Cloud Sync
+        // 2. Persist to API & Cloud Sync
         try {
           await ApiService.saveVisionMission(updated, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+          await renderCurrentTab();
         } catch (err) {
           console.warn('Backend sync warning:', err);
         }
@@ -1317,9 +1320,10 @@
         showToast('Gallery image added successfully.');
         await renderCurrentTab();
 
-        // 2. Background API & Cloud Sync
+        // 2. Persist to API & Cloud Sync
         try {
           await ApiService.saveMedia(item, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+          await renderCurrentTab();
         } catch (err) {
           console.warn('Backend sync warning:', err);
         }
@@ -1334,6 +1338,7 @@
 
           try {
             await ApiService.deleteMedia(id, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+            await renderCurrentTab();
           } catch (err) {
             console.warn('Backend sync warning:', err);
           }
@@ -1357,9 +1362,10 @@
         showToast('Configuration updated successfully.');
         await renderCurrentTab();
 
-        // 2. Background API & Cloud Sync
+        // 2. Persist to API & Cloud Sync
         try {
           await ApiService.saveSettings(updated, AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+          await renderCurrentTab();
         } catch (err) {
           console.warn('Backend sync warning:', err);
         }
@@ -1374,6 +1380,7 @@
 
           try {
             await ApiService.clearAuditLogs(AuthService.AUTHORITY_SECURITY_PIN, userEmail);
+            await renderCurrentTab();
           } catch (err) {
             console.warn('Backend sync warning:', err);
           }

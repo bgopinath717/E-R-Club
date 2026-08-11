@@ -98,11 +98,15 @@ export default async function handler(req, res) {
       return;
     }
 
+    const authEmail = body.authorityEmail || req.headers['x-authority-email'] || 'admin@srmist.edu.in';
+    const meta = { authorityEmail: authEmail, action: req.method.toLowerCase(), timestamp: Date.now() };
+
     // 2. PUT - Update Authority Profile / Roster
     if (req.method === 'PUT') {
       if (body.authority && Array.isArray(body.authority)) {
         // Full roster update
-        const updated = await DatabaseService.saveAuthorityProfiles(body.authority);
+        const updated = await DatabaseService.saveAuthorityProfiles(body.authority, meta);
+        await DatabaseService.addAuditLog('Updated Full Leadership Roster', 'All Officers', authEmail);
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/json');
         res.end(JSON.stringify({
@@ -115,7 +119,8 @@ export default async function handler(req, res) {
 
       if (body.id) {
         // Single officer update
-        const updated = await DatabaseService.updateAuthorityProfile(body.id, body);
+        const updated = await DatabaseService.updateAuthorityProfile(body.id, body, meta);
+        await DatabaseService.addAuditLog('Updated Leadership Officer', `${body.position || 'Officer'}: ${body.name || body.id}`, authEmail);
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/json');
         res.end(JSON.stringify({
@@ -138,7 +143,8 @@ export default async function handler(req, res) {
     // 3. POST - Add New Authority Profile
     if (req.method === 'POST') {
       const newId = body.id || `lead-${Date.now()}`;
-      const updated = await DatabaseService.updateAuthorityProfile(newId, body);
+      const updated = await DatabaseService.updateAuthorityProfile(newId, body, meta);
+      await DatabaseService.addAuditLog('Added Leadership Officer', `${body.position || 'Officer'}: ${body.name || newId}`, authEmail);
       res.statusCode = 200;
       res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify({
@@ -164,7 +170,8 @@ export default async function handler(req, res) {
         return;
       }
 
-      const updated = await DatabaseService.deleteAuthorityProfile(id);
+      const updated = await DatabaseService.deleteAuthorityProfile(id, meta);
+      await DatabaseService.addAuditLog('Deleted Leadership Officer', `Officer ID: ${id}`, authEmail);
       res.statusCode = 200;
       res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify({

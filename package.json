@@ -4,6 +4,8 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
     "build": "node build.js"
   }
 }

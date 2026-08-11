@@ -2,15 +2,14 @@
  * Embedded & Robotics Club - Global Real-Time Multi-Device Synchronization Engine
  * SRM IST Ramapuram Campus - Department of ECE
  * 
- * Provides instantaneous real-time sync across all connected devices and browsers
- * (Phone, Laptop, Tablet, Incognito tabs) on Vercel Production & Localhost
- * using Global Cloud Real-Time SSE/WebSocket PubSub + Local Server SSE + BroadcastChannel.
+ * Provides instantaneous real-time sync across all connected tabs, windows, and devices
+ * using BroadcastChannel, StorageEvent, Local Server SSE, and Cloud Real-Time PubSub.
  */
 
 const RealtimeService = {
   CLOUD_TOPIC: 'srm_er_club_realtime_2026_main',
   CLOUD_PUB_URL: 'https://ntfy.sh/srm_er_club_realtime_2026_main',
-  CLOUD_SSE_URL: 'https://ntfy.sh/srm_er_club_realtime_2026_main/sse',
+  CLOUD_SSE_URL: 'https://ntfy.sh/srm_er_club_realtime_2026_main/sse?since=now',
 
   localEventSource: null,
   cloudEventSource: null,
@@ -37,18 +36,21 @@ const RealtimeService = {
       }
     }
 
-    // 2. Setup local StorageEvent fallback
+    // 2. Setup local StorageEvent fallback for cross-tab synchronization
     window.addEventListener('storage', (e) => {
       if (e.key && e.key.startsWith('er_club_')) {
-        this.dispatchLocalUpdate('storage_change', null);
+        if (typeof StorageService !== 'undefined') {
+          StorageService.reloadFromLocalStorage();
+        }
+        this.dispatchLocalUpdate('storage_change', null, { key: e.key });
       }
     });
 
-    // 3. Connect to Global Cloud Real-Time Stream (Works across Vercel, 4G phones, laptops worldwide)
-    this.connectCloudStream();
-
-    // 4. Connect to Local/Backend Server SSE Stream
+    // 3. Connect to Local/Backend Server SSE Stream (if server.js is running)
     this.connectLocalSSE();
+
+    // 4. Connect to Global Cloud Real-Time Stream with ?since=now (ignores old cached history)
+    this.connectCloudStream();
 
     // 5. Initial database fetch for fresh state
     this.fetchInitialData();
@@ -59,7 +61,8 @@ const RealtimeService = {
       if (typeof ApiService !== 'undefined' && ApiService.getInitialPortalData) {
         const fullData = await ApiService.getInitialPortalData();
         if (fullData) {
-          this.handleIncomingPayload('db:init', fullData, { source: 'initial_fetch' }, false);
+          const ts = fullData.updatedAt ? new Date(fullData.updatedAt).getTime() : Date.now();
+          this.handleIncomingPayload('db:init', fullData, { source: 'initial_fetch', timestamp: ts }, false);
         }
       }
     } catch (err) {
@@ -68,9 +71,7 @@ const RealtimeService = {
   },
 
   /**
-   * Connect to the Global Cloud Real-Time Pub/Sub Stream
-   * This guarantees that when an Authority modifies data on Laptop,
-   * a visitor's Phone on 4G immediately receives the update in <50ms!
+   * Connect to Global Cloud Real-Time Stream (using ?since=now to prevent stale replays)
    */
   connectCloudStream() {
     if (typeof EventSource === 'undefined') return;
@@ -90,16 +91,15 @@ const RealtimeService = {
         try {
           if (!e.data) return;
           const msgObj = JSON.parse(e.data);
-          // If ntfy wrapper message
           let payload = msgObj;
           if (msgObj.message && typeof msgObj.message === 'string') {
             try { payload = JSON.parse(msgObj.message); } catch {}
           }
           if (payload && payload.type) {
-            this.handleIncomingPayload(payload.type, payload.data, payload.meta, true);
+            this.handleIncomingPayload(payload.type, payload.data, payload.meta, false);
           }
         } catch (err) {
-          // Ignore non-json cloud frames
+          // Ignore non-json frames
         }
       };
 
@@ -108,7 +108,7 @@ const RealtimeService = {
           try { this.cloudEventSource.close(); } catch {}
           this.cloudEventSource = null;
         }
-        setTimeout(() => this.connectCloudStream(), 3000);
+        setTimeout(() => this.connectCloudStream(), 5000);
       };
     } catch (err) {
       console.warn('Could not establish Cloud EventSource:', err);
@@ -162,81 +162,100 @@ const RealtimeService = {
         this.localEventSource.addEventListener(evtType, (e) => {
           try {
             const parsed = JSON.parse(e.data);
-            this.handleIncomingPayload(parsed.type || evtType, parsed.data, parsed.meta, true);
+            this.handleIncomingPayload(parsed.type || evtType, parsed.data, parsed.meta, false);
           } catch (err) {
             console.error('Error parsing SSE event data:', err, e.data);
           }
         });
       });
     } catch (err) {
-      // Local SSE endpoint may not exist on pure static hosts; cloud stream handles it
+      // Local SSE endpoint may not exist on static hosts
     }
   },
 
   /**
-   * Publish a real-time event globally to all open devices (Laptops, Phones, Tablets)
+   * Publish a real-time event globally to all open tabs and devices
    */
   async publishCloudEvent(type, data, meta = {}) {
+    const timestamp = meta.timestamp || Date.now();
     const payload = {
       type,
       data,
       meta: {
         ...meta,
-        timestamp: new Date().toISOString()
+        timestamp
       }
     };
 
-    // 1. Send to Global Cloud Pub/Sub channel
+    // 1. Broadcast to local tabs on the same device immediately via BroadcastChannel
+    if (this.broadcastChannel) {
+      try {
+        this.broadcastChannel.postMessage(payload);
+      } catch (e) {
+        console.warn('BroadcastChannel post error:', e);
+      }
+    }
+
+    // 2. Dispatch DOM event for current page view
+    this.dispatchLocalUpdate(type, data, payload.meta);
+
+    // 3. Send to Global Cloud Pub/Sub channel for other devices (lightweight payload)
     try {
+      // Don't send large base64 strings to ntfy to avoid 413 errors
+      const isLargePhoto = typeof data === 'object' && JSON.stringify(data).length > 3500;
+      const sendData = isLargePhoto ? null : data;
+      
       fetch(this.CLOUD_PUB_URL, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({ type, data: sendData, meta: payload.meta })
       }).catch(() => {});
     } catch {}
-
-    // 2. Broadcast locally
-    this.handleIncomingPayload(type, data, meta, true);
   },
 
   /**
-   * Process payload, hydrate StorageService, and dispatch custom DOM update events
+   * Process incoming payload, validate timestamp to prevent stale overwrites,
+   * hydrate StorageService, and dispatch custom DOM update events.
    */
   handleIncomingPayload(type, data, meta = {}, shouldBroadcastLocally = true) {
     if (typeof StorageService === 'undefined') return;
-
     if (type === 'connected' || type === 'open') return;
 
-    // Hydrate StorageService caches
+    const incomingTimestamp = meta && meta.timestamp ? (typeof meta.timestamp === 'number' ? meta.timestamp : new Date(meta.timestamp).getTime()) : Date.now();
+
+    // Stale message rejection: if incoming timestamp is older than our local timestamp, ignore it!
+    const getLocalTs = (entity) => StorageService.getTimestamp(entity);
+
+    // Hydrate StorageService caches if fresh
     if (type === 'leadership:updated' || type === 'leadership:photo_updated') {
-      if (Array.isArray(data)) {
-        StorageService.hydrateLeadership(data);
+      if (Array.isArray(data) && incomingTimestamp >= getLocalTs('leadership')) {
+        StorageService.hydrateLeadership(data, incomingTimestamp);
       }
     } else if (type === 'teams:updated') {
-      if (Array.isArray(data)) {
-        StorageService.hydrateTeams(data);
+      if (Array.isArray(data) && incomingTimestamp >= getLocalTs('teams')) {
+        StorageService.hydrateTeams(data, incomingTimestamp);
       }
     } else if (type === 'members:updated') {
-      if (Array.isArray(data)) {
-        StorageService.hydrateTeamMembers(data);
+      if (Array.isArray(data) && incomingTimestamp >= getLocalTs('teamMembers')) {
+        StorageService.hydrateTeamMembers(data, incomingTimestamp);
       }
     } else if (type === 'events:updated') {
-      if (Array.isArray(data)) {
-        StorageService.hydrateEvents(data);
+      if (Array.isArray(data) && incomingTimestamp >= getLocalTs('events')) {
+        StorageService.hydrateEvents(data, incomingTimestamp);
       }
     } else if (type === 'visionMission:updated') {
-      if (data && typeof data === 'object') {
-        StorageService.hydrateVisionMission(data);
+      if (data && typeof data === 'object' && incomingTimestamp >= getLocalTs('visionMission')) {
+        StorageService.hydrateVisionMission(data, incomingTimestamp);
       }
     } else if (type === 'media:updated') {
-      if (Array.isArray(data)) {
-        StorageService.hydrateMedia(data);
+      if (Array.isArray(data) && incomingTimestamp >= getLocalTs('media')) {
+        StorageService.hydrateMedia(data, incomingTimestamp);
       }
     } else if (type === 'settings:updated') {
-      if (data && typeof data === 'object') {
-        StorageService.hydrateSettings(data);
+      if (data && typeof data === 'object' && incomingTimestamp >= getLocalTs('settings')) {
+        StorageService.hydrateSettings(data, incomingTimestamp);
       }
     } else if (type === 'audit:updated') {
       if (Array.isArray(data)) {
@@ -244,18 +263,18 @@ const RealtimeService = {
       }
     } else if (type === 'db:init' || type === 'db:updated') {
       if (data && typeof data === 'object') {
-        StorageService.hydrateAll(data);
+        StorageService.hydrateAll(data, incomingTimestamp);
       }
     }
 
-    // Broadcast to local tabs on the same device
+    // Broadcast to local tabs on the same device if requested
     if (shouldBroadcastLocally && this.broadcastChannel) {
       try {
         this.broadcastChannel.postMessage({ type, data, meta });
       } catch {}
     }
 
-    // Dispatch DOM event for page views to re-render dynamically
+    // Dispatch DOM event for active UI controllers
     this.dispatchLocalUpdate(type, data, meta);
   },
 
@@ -281,3 +300,8 @@ const RealtimeService = {
     this.publishCloudEvent(type, data, meta);
   }
 };
+
+// Global assignment for non-module script tag environments
+if (typeof window !== 'undefined') {
+  window.RealtimeService = RealtimeService;
+}
