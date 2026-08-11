@@ -1,16 +1,16 @@
 [
   {
     "id": "lead-1",
-    "name": "Dr. Johnathan Vance II",
-    "position": "Chief Faculty Director & Patron",
+    "name": "Dr. Arun Kumar",
+    "position": "President & Research Director",
     "department": "Electronics & Communication Engineering",
     "classYear": "Final Year",
     "email": "president.er@srmist.edu.in",
-    "phone": "+91 98840 12345",
-    "bio": "President of Embedded & Robotics Club (E&R Club), leading technical initiatives, student innovation, and hardware prototyping.",
+    "phone": "+91 98840 99999",
+    "bio": "President of Embedded & Robotics Club (E&R Club), leading technical initiatives.",
     "photoUrl": null,
     "order": 1,
-    "updatedAt": "2026-08-11T00:51:56.463Z",
+    "updatedAt": "2026-08-11T01:45:59.374Z",
     "authorityEmail": "authority@srmist.edu.in"
   },
   {

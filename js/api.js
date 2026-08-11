@@ -86,6 +86,9 @@ const ApiService = {
         body: JSON.stringify(payload)
       });
       const data = await res.json();
+      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+        RealtimeService.publishCloudEvent('leadership:updated', data.data, { action: 'save', authorityEmail });
+      }
       return data;
     } catch (err) {
       console.error('API save error:', err);
@@ -106,6 +109,9 @@ const ApiService = {
         body: JSON.stringify(payload)
       });
       const data = await res.json();
+      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+        RealtimeService.publishCloudEvent('leadership:updated', data.data, { action: 'saveAll', authorityEmail });
+      }
       return data;
     } catch (err) {
       console.error('API roster save error:', err);
@@ -124,6 +130,9 @@ const ApiService = {
         body: authorityEmail ? JSON.stringify({ authorityEmail }) : undefined
       });
       const data = await res.json();
+      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+        RealtimeService.publishCloudEvent('leadership:updated', data.data, { action: 'delete', authorityEmail });
+      }
       return data;
     } catch (err) {
       console.error('API delete error:', err);
@@ -142,6 +151,9 @@ const ApiService = {
         body: JSON.stringify({ id, photoData, authorityEmail })
       });
       const data = await res.json();
+      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+        RealtimeService.publishCloudEvent('leadership:photo_updated', data.data, { action: 'uploadPhoto', authorityEmail });
+      }
       return data;
     } catch (err) {
       console.error('API photo upload error:', err);
@@ -160,6 +172,9 @@ const ApiService = {
         body: authorityEmail ? JSON.stringify({ authorityEmail }) : undefined
       });
       const data = await res.json();
+      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+        RealtimeService.publishCloudEvent('leadership:photo_updated', data.data, { action: 'removePhoto', authorityEmail });
+      }
       return data;
     } catch (err) {
       console.error('API photo removal error:', err);
@@ -182,7 +197,11 @@ const ApiService = {
           authorityEmail
         })
       });
-      return await res.json();
+      const data = await res.json();
+      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+        RealtimeService.publishCloudEvent('teams:updated', data.data, { action: 'save', authorityEmail });
+      }
+      return data;
     } catch (err) {
       console.error('API saveTeam error:', err);
       return { success: false, message: 'Saving division failed. Please try again.' };
@@ -201,7 +220,11 @@ const ApiService = {
           authorityEmail
         })
       });
-      return await res.json();
+      const data = await res.json();
+      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+        RealtimeService.publishCloudEvent('teams:updated', data.data, { action: 'delete', authorityEmail });
+      }
+      return data;
     } catch (err) {
       console.error('API deleteTeam error:', err);
       return { success: false, message: 'Deleting division failed. Please try again.' };
@@ -223,7 +246,11 @@ const ApiService = {
           authorityEmail
         })
       });
-      return await res.json();
+      const data = await res.json();
+      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+        RealtimeService.publishCloudEvent('members:updated', data.data, { action: 'save', authorityEmail });
+      }
+      return data;
     } catch (err) {
       console.error('API saveMember error:', err);
       return { success: false, message: 'Saving member failed. Please try again.' };
@@ -242,7 +269,11 @@ const ApiService = {
           authorityEmail
         })
       });
-      return await res.json();
+      const data = await res.json();
+      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+        RealtimeService.publishCloudEvent('members:updated', data.data, { action: 'delete', authorityEmail });
+      }
+      return data;
     } catch (err) {
       console.error('API deleteMember error:', err);
       return { success: false, message: 'Deleting member failed. Please try again.' };
@@ -264,7 +295,11 @@ const ApiService = {
           authorityEmail
         })
       });
-      return await res.json();
+      const data = await res.json();
+      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+        RealtimeService.publishCloudEvent('events:updated', data.data, { action: 'save', authorityEmail });
+      }
+      return data;
     } catch (err) {
       console.error('API saveEvent error:', err);
       return { success: false, message: 'Saving session failed. Please try again.' };
@@ -283,7 +318,11 @@ const ApiService = {
           authorityEmail
         })
       });
-      return await res.json();
+      const data = await res.json();
+      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+        RealtimeService.publishCloudEvent('events:updated', data.data, { action: 'delete', authorityEmail });
+      }
+      return data;
     } catch (err) {
       console.error('API deleteEvent error:', err);
       return { success: false, message: 'Deleting session failed. Please try again.' };
@@ -305,7 +344,11 @@ const ApiService = {
           authorityEmail
         })
       });
-      return await res.json();
+      const data = await res.json();
+      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+        RealtimeService.publishCloudEvent('visionMission:updated', data.data, { action: 'save', authorityEmail });
+      }
+      return data;
     } catch (err) {
       console.error('API saveVisionMission error:', err);
       return { success: false, message: 'Saving charter failed. Please try again.' };
@@ -327,7 +370,11 @@ const ApiService = {
           authorityEmail
         })
       });
-      return await res.json();
+      const data = await res.json();
+      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+        RealtimeService.publishCloudEvent('media:updated', data.data, { action: 'save', authorityEmail });
+      }
+      return data;
     } catch (err) {
       console.error('API saveMedia error:', err);
       return { success: false, message: 'Saving gallery item failed. Please try again.' };
@@ -346,7 +393,11 @@ const ApiService = {
           authorityEmail
         })
       });
-      return await res.json();
+      const data = await res.json();
+      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+        RealtimeService.publishCloudEvent('media:updated', data.data, { action: 'delete', authorityEmail });
+      }
+      return data;
     } catch (err) {
       console.error('API deleteMedia error:', err);
       return { success: false, message: 'Deleting gallery item failed. Please try again.' };
@@ -368,7 +419,11 @@ const ApiService = {
           authorityEmail
         })
       });
-      return await res.json();
+      const data = await res.json();
+      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+        RealtimeService.publishCloudEvent('settings:updated', data.data, { action: 'save', authorityEmail });
+      }
+      return data;
     } catch (err) {
       console.error('API saveSettings error:', err);
       return { success: false, message: 'Saving settings failed. Please try again.' };
@@ -389,7 +444,11 @@ const ApiService = {
           authorityEmail
         })
       });
-      return await res.json();
+      const data = await res.json();
+      if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
+        RealtimeService.publishCloudEvent('audit:updated', data.data, { action: 'clear', authorityEmail });
+      }
+      return data;
     } catch (err) {
       console.error('API clearAuditLogs error:', err);
       return { success: false, message: 'Clearing audit logs failed. Please try again.' };

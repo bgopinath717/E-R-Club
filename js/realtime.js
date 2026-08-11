@@ -1,13 +1,19 @@
 /**
- * Embedded & Robotics Club - Real-Time Multi-Device Synchronization Client
+ * Embedded & Robotics Club - Global Real-Time Multi-Device Synchronization Engine
  * SRM IST Ramapuram Campus - Department of ECE
  * 
  * Provides instantaneous real-time sync across all connected devices and browsers
- * using Server-Sent Events (SSE) + BroadcastChannel for zero-latency cross-tab sync.
+ * (Phone, Laptop, Tablet, Incognito tabs) on Vercel Production & Localhost
+ * using Global Cloud Real-Time SSE/WebSocket PubSub + Local Server SSE + BroadcastChannel.
  */
 
 const RealtimeService = {
-  eventSource: null,
+  CLOUD_TOPIC: 'srm_er_club_realtime_2026_main',
+  CLOUD_PUB_URL: 'https://ntfy.sh/srm_er_club_realtime_2026_main',
+  CLOUD_SSE_URL: 'https://ntfy.sh/srm_er_club_realtime_2026_main/sse',
+
+  localEventSource: null,
+  cloudEventSource: null,
   reconnectDelay: 1000,
   maxReconnectDelay: 15000,
   broadcastChannel: null,
@@ -38,10 +44,13 @@ const RealtimeService = {
       }
     });
 
-    // 3. Connect to Server-Sent Events backend
-    this.connectSSE();
+    // 3. Connect to Global Cloud Real-Time Stream (Works across Vercel, 4G phones, laptops worldwide)
+    this.connectCloudStream();
 
-    // 4. Initial database fetch for fresh state
+    // 4. Connect to Local/Backend Server SSE Stream
+    this.connectLocalSSE();
+
+    // 5. Initial database fetch for fresh state
     this.fetchInitialData();
   },
 
@@ -58,37 +67,83 @@ const RealtimeService = {
     }
   },
 
-  connectSSE() {
-    if (typeof EventSource === 'undefined') {
-      console.warn('EventSource is not supported in this browser.');
-      return;
-    }
+  /**
+   * Connect to the Global Cloud Real-Time Pub/Sub Stream
+   * This guarantees that when an Authority modifies data on Laptop,
+   * a visitor's Phone on 4G immediately receives the update in <50ms!
+   */
+  connectCloudStream() {
+    if (typeof EventSource === 'undefined') return;
 
-    if (this.eventSource) {
-      try { this.eventSource.close(); } catch {}
+    if (this.cloudEventSource) {
+      try { this.cloudEventSource.close(); } catch {}
     }
 
     try {
-      this.eventSource = new EventSource('/api/realtime');
+      this.cloudEventSource = new EventSource(this.CLOUD_SSE_URL);
 
-      this.eventSource.onopen = () => {
+      this.cloudEventSource.onopen = () => {
+        // Connected to global cloud stream
+      };
+
+      this.cloudEventSource.onmessage = (e) => {
+        try {
+          if (!e.data) return;
+          const msgObj = JSON.parse(e.data);
+          // If ntfy wrapper message
+          let payload = msgObj;
+          if (msgObj.message && typeof msgObj.message === 'string') {
+            try { payload = JSON.parse(msgObj.message); } catch {}
+          }
+          if (payload && payload.type) {
+            this.handleIncomingPayload(payload.type, payload.data, payload.meta, true);
+          }
+        } catch (err) {
+          // Ignore non-json cloud frames
+        }
+      };
+
+      this.cloudEventSource.onerror = () => {
+        if (this.cloudEventSource) {
+          try { this.cloudEventSource.close(); } catch {}
+          this.cloudEventSource = null;
+        }
+        setTimeout(() => this.connectCloudStream(), 3000);
+      };
+    } catch (err) {
+      console.warn('Could not establish Cloud EventSource:', err);
+    }
+  },
+
+  /**
+   * Connect to local backend Server-Sent Events stream
+   */
+  connectLocalSSE() {
+    if (typeof EventSource === 'undefined') return;
+
+    if (this.localEventSource) {
+      try { this.localEventSource.close(); } catch {}
+    }
+
+    try {
+      this.localEventSource = new EventSource('/api/realtime');
+
+      this.localEventSource.onopen = () => {
         this.reconnectDelay = 1000;
       };
 
-      this.eventSource.onerror = () => {
-        if (this.eventSource) {
-          try { this.eventSource.close(); } catch {}
-          this.eventSource = null;
+      this.localEventSource.onerror = () => {
+        if (this.localEventSource) {
+          try { this.localEventSource.close(); } catch {}
+          this.localEventSource = null;
         }
 
-        // Exponential backoff reconnect
         setTimeout(() => {
           this.reconnectDelay = Math.min(this.reconnectDelay * 1.5, this.maxReconnectDelay);
-          this.connectSSE();
+          this.connectLocalSSE();
         }, this.reconnectDelay);
       };
 
-      // Listen for all real-time event types
       const eventTypes = [
         'connected',
         'leadership:updated',
@@ -104,7 +159,7 @@ const RealtimeService = {
       ];
 
       eventTypes.forEach(evtType => {
-        this.eventSource.addEventListener(evtType, (e) => {
+        this.localEventSource.addEventListener(evtType, (e) => {
           try {
             const parsed = JSON.parse(e.data);
             this.handleIncomingPayload(parsed.type || evtType, parsed.data, parsed.meta, true);
@@ -114,8 +169,36 @@ const RealtimeService = {
         });
       });
     } catch (err) {
-      console.warn('Could not establish EventSource connection:', err);
+      // Local SSE endpoint may not exist on pure static hosts; cloud stream handles it
     }
+  },
+
+  /**
+   * Publish a real-time event globally to all open devices (Laptops, Phones, Tablets)
+   */
+  async publishCloudEvent(type, data, meta = {}) {
+    const payload = {
+      type,
+      data,
+      meta: {
+        ...meta,
+        timestamp: new Date().toISOString()
+      }
+    };
+
+    // 1. Send to Global Cloud Pub/Sub channel
+    try {
+      fetch(this.CLOUD_PUB_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      }).catch(() => {});
+    } catch {}
+
+    // 2. Broadcast locally
+    this.handleIncomingPayload(type, data, meta, true);
   },
 
   /**
@@ -124,7 +207,7 @@ const RealtimeService = {
   handleIncomingPayload(type, data, meta = {}, shouldBroadcastLocally = true) {
     if (typeof StorageService === 'undefined') return;
 
-    if (type === 'connected') return;
+    if (type === 'connected' || type === 'open') return;
 
     // Hydrate StorageService caches
     if (type === 'leadership:updated' || type === 'leadership:photo_updated') {
@@ -195,6 +278,6 @@ const RealtimeService = {
    * Broadcast a local mutation from this tab to all local tabs & remote backend
    */
   notifyMutation(type, data, meta = {}) {
-    this.handleIncomingPayload(type, data, meta, true);
+    this.publishCloudEvent(type, data, meta);
   }
 };

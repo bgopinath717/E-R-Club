@@ -68,6 +68,9 @@ export function handleRealtimeConnection(req, res) {
   res.on('error', cleanup);
 }
 
+const CLOUD_SYNC_TOPIC = 'srm_er_club_realtime_2026_main';
+const CLOUD_PUB_URL = `https://ntfy.sh/${CLOUD_SYNC_TOPIC}`;
+
 /**
  * Broadcast an event to all connected devices and browser clients
  * @param {string} eventType - e.g. 'leadership:updated', 'teams:updated', 'events:updated', etc.
@@ -75,17 +78,19 @@ export function handleRealtimeConnection(req, res) {
  * @param {object} [meta] - Optional metadata (e.g. action, authorityEmail)
  */
 export function broadcastRealtimeEvent(eventType, data, meta = {}) {
-  const payload = JSON.stringify({
+  const payloadObj = {
     type: eventType,
     data,
     meta: {
       ...meta,
       timestamp: new Date().toISOString()
     }
-  });
+  };
 
+  const payload = JSON.stringify(payloadObj);
   const sseMessage = `event: ${eventType}\ndata: ${payload}\n\n`;
 
+  // 1. Local Server SSE stream dispatch
   const deadClients = [];
   for (const client of clients) {
     try {
@@ -97,6 +102,19 @@ export function broadcastRealtimeEvent(eventType, data, meta = {}) {
 
   for (const client of deadClients) {
     clients.delete(client);
+  }
+
+  // 2. Global Cloud Pub/Sub Broadcast (for Vercel Serverless / Multi-Device across networks)
+  try {
+    fetch(CLOUD_PUB_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: payload
+    }).catch(err => console.warn('Cloud pub/sub broadcast warning:', err.message));
+  } catch (err) {
+    // Non-blocking
   }
 
   return {
