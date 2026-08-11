@@ -403,54 +403,120 @@ const CLOUD_SYNC_KEY = 'srm_er_club_full_db_v2';
 const CLOUD_SYNC_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || process.env.CENTRAL_DB_URL || null;
 const CLOUD_SYNC_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || process.env.CENTRAL_DB_TOKEN || null;
 
+function getCloudBaseUrl() {
+  if (!CLOUD_SYNC_URL) return null;
+  return CLOUD_SYNC_URL.trim().replace(/\/+$/, '');
+}
+
 async function fetchFromCloudKV() {
-  if (!CLOUD_SYNC_URL || !CLOUD_SYNC_TOKEN) return null;
+  const baseUrl = getCloudBaseUrl();
+  if (!baseUrl || !CLOUD_SYNC_TOKEN) {
+    console.warn('[Cloud KV] No URL or Token configured in environment');
+    return null;
+  }
+
+  const token = CLOUD_SYNC_TOKEN.trim();
+
+  // Method 1: Standard POST command format: ["GET", key] to baseUrl/
   try {
-    const res = await fetch(`${CLOUD_SYNC_URL}/get/${CLOUD_SYNC_KEY}`, {
-      headers: { Authorization: `Bearer ${CLOUD_SYNC_TOKEN}` },
+    const res1 = await fetch(`${baseUrl}/`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-cache'
+      },
+      body: JSON.stringify(['GET', CLOUD_SYNC_KEY]),
       cache: 'no-store'
     });
-    if (res.ok) {
-      const json = await res.json();
+
+    if (res1.ok) {
+      const json = await res1.json();
       if (json && json.result !== null && json.result !== undefined) {
-        return typeof json.result === 'string' ? JSON.parse(json.result) : json.result;
+        const parsed = typeof json.result === 'string' ? JSON.parse(json.result) : json.result;
+        if (parsed && typeof parsed === 'object') {
+          return parsed;
+        }
       }
     }
-  } catch (err) {
-    console.error('Cloud KV fetch error:', err);
+  } catch (err1) {
+    console.warn('[Cloud KV] Method 1 (POST GET command) error:', err1.message);
   }
+
+  // Method 2: GET /get/key format
+  try {
+    const res2 = await fetch(`${baseUrl}/get/${encodeURIComponent(CLOUD_SYNC_KEY)}`, {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Cache-Control': 'no-cache'
+      },
+      cache: 'no-store'
+    });
+
+    if (res2.ok) {
+      const json = await res2.json();
+      if (json && json.result !== null && json.result !== undefined) {
+        const parsed = typeof json.result === 'string' ? JSON.parse(json.result) : json.result;
+        if (parsed && typeof parsed === 'object') {
+          return parsed;
+        }
+      }
+    }
+  } catch (err2) {
+    console.warn('[Cloud KV] Method 2 (GET /get/key) error:', err2.message);
+  }
+
   return null;
 }
 
 async function saveToCloudKV(data) {
-  if (!CLOUD_SYNC_URL || !CLOUD_SYNC_TOKEN) return false;
-  const payloadStr = JSON.stringify(data);
+  const baseUrl = getCloudBaseUrl();
+  if (!baseUrl || !CLOUD_SYNC_TOKEN) {
+    console.warn('[Cloud KV] Cannot save: No URL or Token configured in environment');
+    return false;
+  }
+
+  const token = CLOUD_SYNC_TOKEN.trim();
+  const payloadStr = typeof data === 'string' ? data : JSON.stringify(data);
+
+  // Method 1: Standard POST command format: ["SET", key, value] to baseUrl/
   try {
-    // 1. Try standard REST command array format (native Upstash Redis)
-    const res1 = await fetch(CLOUD_SYNC_URL, {
+    const res1 = await fetch(`${baseUrl}/`, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${CLOUD_SYNC_TOKEN}`,
+        'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json'
       },
       body: JSON.stringify(['SET', CLOUD_SYNC_KEY, payloadStr])
     });
-    if (res1.ok) return true;
 
-    // 2. Fallback to /set endpoint
-    const res2 = await fetch(`${CLOUD_SYNC_URL}/set/${CLOUD_SYNC_KEY}`, {
+    if (res1.ok) {
+      const json = await res1.json();
+      if (json && (json.result === 'OK' || json.result === true || json.result === null)) {
+        return true;
+      }
+    }
+  } catch (err1) {
+    console.warn('[Cloud KV] Method 1 save error:', err1.message);
+  }
+
+  // Method 2: POST /set/key format
+  try {
+    const res2 = await fetch(`${baseUrl}/set/${encodeURIComponent(CLOUD_SYNC_KEY)}`, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${CLOUD_SYNC_TOKEN}`,
+        'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({ value: payloadStr })
     });
-    return res2.ok;
-  } catch (err) {
-    console.error('Cloud KV save error:', err);
-    return false;
+
+    if (res2.ok) return true;
+  } catch (err2) {
+    console.warn('[Cloud KV] Method 2 save error:', err2.message);
   }
+
+  return false;
 }
 
 function getDefaultDatabase() {
