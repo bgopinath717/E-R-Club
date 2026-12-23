@@ -3,19 +3,88 @@
  * SRM IST Ramapuram Campus - Department of ECE
  */
 
-// Initialize Navbar and Session on page load
-document.addEventListener('DOMContentLoaded', () => {
-  StorageService.initStorage();
-  if (typeof RealtimeService !== 'undefined') {
-    RealtimeService.init();
+// Global XSS Sanitization Helpers
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+function sanitizeUrl(url, fallback = '#') {
+  if (!url || typeof url !== 'string') return fallback;
+  const trimmed = url.trim();
+  if (!trimmed) return fallback;
+
+  // Strict raster image data URLs only (blocks data:text/html and data:image/svg+xml)
+  if (/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed;
+  }
+
+  // Safe relative paths (block protocol-relative //, traversal .., and backslashes)
+  if ((trimmed.startsWith('assets/') || (trimmed.startsWith('/') && !trimmed.startsWith('//'))) && !trimmed.includes('..') && !trimmed.includes('\\')) {
+    return trimmed;
+  }
+
+  // Only allow explicit http:// or https:// absolute URLs (never resolve arbitrary relative traversal paths)
+  if (!/^https?:\/\//i.test(trimmed)) {
+    return fallback;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.href;
+    }
+  } catch {
+    return fallback;
+  }
+  return fallback;
+}
+
+// Initialize Navbar, Modals, and Session on page load
+document.addEventListener('DOMContentLoaded', async () => {
+  if (typeof StorageService !== 'undefined') {
+    StorageService.initStorage();
   }
   updateNavbarAuth();
   setupMobileNav();
   highlightActiveNav();
+  setupGlobalModalDismiss();
+
+  if (typeof AuthService !== 'undefined' && AuthService.refreshSession) {
+    await AuthService.refreshSession();
+    updateNavbarAuth();
+  }
+
+  if (typeof RealtimeService !== 'undefined') {
+    RealtimeService.init();
+  }
 });
+
+// Close active modals on Escape key or backdrop click
+function setupGlobalModalDismiss() {
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal-overlay.active').forEach(overlay => {
+        overlay.classList.remove('active');
+      });
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    if (e.target && e.target.classList && e.target.classList.contains('modal-overlay')) {
+      e.target.classList.remove('active');
+    }
+  });
+}
 
 // Update Navbar based on authentication session
 function updateNavbarAuth() {
+  if (typeof AuthService === 'undefined') return;
   const user = AuthService.getCurrentUser();
   const authContainer = document.getElementById('navbar-auth-actions');
   const mobileAuthContainer = document.getElementById('mobile-auth-actions');
@@ -61,9 +130,10 @@ function updateNavbarAuth() {
           <button onclick="handleLogout()" class="btn btn-secondary btn-sm" style="width: 100%;">Log Out</button>
         `;
       } else {
+        const firstName = escapeHtml((user.fullName || 'Member').split(' ')[0]);
         mobileAuthContainer.innerHTML = `
           <a href="my-account.html" class="btn btn-primary" style="width: 100%;">
-            <span>My Account (${user.fullName.split(' ')[0]})</span>
+            <span>My Account (${firstName})</span>
           </a>
           <button onclick="handleLogout()" class="btn btn-secondary btn-sm" style="width: 100%;">Log Out</button>
         `;
@@ -90,25 +160,31 @@ function setupMobileNav() {
   }
 }
 
-// Highlight Current Active Page Link
+// Highlight Current Active Page Link (works with both .html and Vercel cleanUrls)
 function highlightActiveNav() {
-  const currentPath = window.location.pathname.split('/').pop() || 'index.html';
+  const currentSegment = (window.location.pathname.split('/').pop() || 'index.html').replace(/\.html$/i, '').toLowerCase();
   const links = document.querySelectorAll('.nav-link-btn');
   links.forEach(link => {
     const href = link.getAttribute('href');
-    if (href && href.includes(currentPath)) {
+    if (!href) return;
+    const linkSegment = href.split('?')[0].split('/').pop().replace(/\.html$/i, '').toLowerCase();
+    if (linkSegment === currentSegment) {
       link.classList.add('active');
+    } else {
+      link.classList.remove('active');
     }
   });
 }
 
 // Logout Handler
-function handleLogout() {
-  AuthService.logout();
+async function handleLogout() {
+  if (typeof AuthService !== 'undefined') {
+    await AuthService.logout();
+  }
   showToast('Logged out successfully', 'info');
   setTimeout(() => {
     window.location.href = 'home.html';
-  }, 300);
+  }, 250);
 }
 
 // --- Toast System ---
@@ -122,18 +198,22 @@ function showToast(message, type = 'success') {
   }
 
   const toast = document.createElement('div');
-  toast.className = `toast-item ${type}`;
+  const safeType = ['success', 'error', 'info', 'warning'].includes(type) ? type : 'success';
+  toast.className = `toast-item ${safeType}`;
   toast.innerHTML = `
-    <span>${message}</span>
-    <button onclick="this.parentElement.remove()" style="color: #FFFFFF; opacity: 0.7; cursor: pointer; background: none; border: none;">
+    <span>${escapeHtml(message)}</span>
+    <button type="button" onclick="this.parentElement.remove()" style="color: #FFFFFF; opacity: 0.7; cursor: pointer; background: none; border: none;" aria-label="Dismiss notification">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
     </button>
   `;
 
   container.appendChild(toast);
+  while (container.children.length > 3) {
+    container.firstElementChild.remove();
+  }
   setTimeout(() => {
     toast.remove();
-  }, 4000);
+  }, 4500);
 }
 
 // --- Confirmation Modal ---
@@ -149,17 +229,17 @@ function showConfirm(title, message, onConfirmCallback) {
   overlay.innerHTML = `
     <div class="modal-box">
       <div class="modal-header">
-        <h3 style="font-size: 1.25rem; font-weight: 900; text-transform: uppercase;">${title}</h3>
-        <button onclick="closeConfirmModal()" class="btn btn-secondary btn-sm" style="padding: 0.25rem;">
+        <h3 style="font-size: 1.25rem; font-weight: 900; text-transform: uppercase;">${escapeHtml(title)}</h3>
+        <button type="button" onclick="closeConfirmModal()" class="btn btn-secondary btn-sm" style="padding: 0.25rem;" aria-label="Close">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
       </div>
       <div class="modal-body">
-        <p style="font-size: 0.95rem; color: var(--color-text-muted); line-height: 1.6;">${message}</p>
+        <p style="font-size: 0.95rem; color: var(--color-text-muted); line-height: 1.6;">${escapeHtml(message)}</p>
       </div>
       <div class="modal-footer">
-        <button onclick="closeConfirmModal()" class="btn btn-secondary">Cancel</button>
-        <button id="confirm-action-btn" class="btn btn-danger">Confirm</button>
+        <button type="button" onclick="closeConfirmModal()" class="btn btn-secondary">Cancel</button>
+        <button type="button" id="confirm-action-btn" class="btn btn-danger">Confirm</button>
       </div>
     </div>
   `;
@@ -201,20 +281,22 @@ function renderUserAuthModalContent(mode) {
   if (!overlay) return;
 
   let formHtml = '';
+  let heading = 'Student Sign In';
 
   if (mode === 'login') {
+    heading = 'Student Sign In';
     formHtml = `
       <form onsubmit="handleUserLogin(event)" style="display: flex; flex-direction: column; gap: 1rem;">
         <div class="form-group">
           <label class="form-label">Registered Email</label>
-          <input type="email" id="user-login-email" class="form-input" placeholder="student@srmist.edu.in" required>
+          <input type="email" id="user-login-email" class="form-input" placeholder="student@srmist.edu.in" required autocomplete="email">
         </div>
         <div class="form-group">
           <label class="form-label">Password</label>
-          <input type="password" id="user-login-password" class="form-input" placeholder="••••••••" required>
+          <input type="password" id="user-login-password" class="form-input" placeholder="••••••••" required autocomplete="current-password">
         </div>
         <div id="auth-error-msg" style="color: var(--color-danger); font-size: 0.75rem; font-weight: 700;"></div>
-        <button type="submit" class="btn btn-primary btn-lg" style="width: 100%;">Sign In</button>
+        <button type="submit" id="user-login-submit" class="btn btn-primary btn-lg" style="width: 100%;">Sign In</button>
         <div style="display: flex; justify-content: space-between; font-size: 0.75rem; font-weight: 700; color: var(--color-primary); margin-top: 0.5rem;">
           <button type="button" onclick="renderUserAuthModalContent('forgot')">Forgot Password?</button>
           <button type="button" onclick="renderUserAuthModalContent('signup')">Create Account</button>
@@ -222,11 +304,12 @@ function renderUserAuthModalContent(mode) {
       </form>
     `;
   } else if (mode === 'signup') {
+    heading = 'Member Registration';
     formHtml = `
       <form onsubmit="handleUserSignUp(event)" style="display: flex; flex-direction: column; gap: 1rem;">
         <div class="form-group">
           <label class="form-label">Full Legal Name</label>
-          <input type="text" id="user-signup-name" class="form-input" placeholder="Saleinatrani" required>
+          <input type="text" id="user-signup-name" class="form-input" placeholder="Salai Nartrunai" required autocomplete="name">
         </div>
         <div class="form-row form-row-2">
           <div class="form-group">
@@ -255,69 +338,42 @@ function renderUserAuthModalContent(mode) {
         </div>
         <div class="form-group">
           <label class="form-label">Email Address</label>
-          <input type="email" id="user-signup-email" class="form-input" placeholder="student@srmist.edu.in" required>
+          <input type="email" id="user-signup-email" class="form-input" placeholder="student@srmist.edu.in" required autocomplete="email">
         </div>
         <div class="form-row form-row-2">
           <div class="form-group">
-            <label class="form-label">Password</label>
-            <input type="password" id="user-signup-pass" class="form-input" placeholder="••••••••" required>
+            <label class="form-label">Password (min 8 chars)</label>
+            <input type="password" id="user-signup-pass" class="form-input" minlength="8" placeholder="••••••••" required autocomplete="new-password">
           </div>
           <div class="form-group">
             <label class="form-label">Confirm Password</label>
-            <input type="password" id="user-signup-pass-confirm" class="form-input" placeholder="••••••••" required>
+            <input type="password" id="user-signup-pass-confirm" class="form-input" minlength="8" placeholder="••••••••" required autocomplete="new-password">
           </div>
         </div>
         <div id="auth-error-msg" style="color: var(--color-danger); font-size: 0.75rem; font-weight: 700;"></div>
-        <button type="submit" class="btn btn-primary btn-lg" style="width: 100%;">Complete Registration</button>
+        <button type="submit" id="user-signup-submit" class="btn btn-primary btn-lg" style="width: 100%;">Complete Registration</button>
         <div style="text-align: center; font-size: 0.75rem; font-weight: 700; color: var(--color-primary); margin-top: 0.5rem;">
           <button type="button" onclick="renderUserAuthModalContent('login')">Already have an account? Sign In</button>
         </div>
       </form>
     `;
-  } else if (mode === 'verify') {
-    formHtml = `
-      <form onsubmit="handleUserVerify(event)" style="display: flex; flex-direction: column; gap: 1rem;">
-        <div style="padding: 1rem; background-color: var(--color-light-bg); border-radius: var(--radius-md); font-size: 0.85rem; color: var(--color-primary-dark); line-height: 1.5;">
-          A verification code has been dispatched. Enter the code below to activate your member access.
-        </div>
-        <div class="form-group">
-          <label class="form-label">Registered Email</label>
-          <input type="email" id="user-verify-email" class="form-input" required>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Verification Code (Token)</label>
-          <input type="text" id="user-verify-token" class="form-input" placeholder="e.g. 123456 or VERIFY_DEMO_TOKEN" required>
-        </div>
-        <div id="auth-error-msg" style="color: var(--color-danger); font-size: 0.75rem; font-weight: 700;"></div>
-        <button type="submit" class="btn btn-primary btn-lg" style="width: 100%;">Verify &amp; Activate Account</button>
-        <div style="text-align: center; font-size: 0.75rem; font-weight: 700; color: var(--color-primary); margin-top: 0.5rem;">
-          <button type="button" onclick="renderUserAuthModalContent('login')">Return to Sign In</button>
-        </div>
-      </form>
-    `;
   } else if (mode === 'forgot') {
+    heading = 'Password Assistance';
     formHtml = `
-      <form onsubmit="handleUserForgot(event)" style="display: flex; flex-direction: column; gap: 1rem;">
-        <div class="form-group">
-          <label class="form-label">Registered Email</label>
-          <input type="email" id="user-forgot-email" class="form-input" placeholder="student@srmist.edu.in" required>
+      <div style="display: flex; flex-direction: column; gap: 1rem;">
+        <div style="padding: 1rem; background-color: var(--color-light-bg); border: 1px solid var(--color-border-light); border-radius: var(--radius-md); font-size: 0.88rem; color: var(--color-primary-dark); line-height: 1.6;">
+          Self-service email password resets are not yet configured for this portal. If you forgot your password, please contact the E&amp;R Club Secretary or Faculty Coordinator via the official club WhatsApp channel or email.
         </div>
-        <div id="auth-error-msg" style="color: var(--color-danger); font-size: 0.75rem; font-weight: 700;"></div>
-        <button type="submit" class="btn btn-primary btn-lg" style="width: 100%;">Send Reset Instruction</button>
-        <div style="text-align: center; font-size: 0.75rem; font-weight: 700; color: var(--color-primary); margin-top: 0.5rem;">
-          <button type="button" onclick="renderUserAuthModalContent('login')">Return to Sign In</button>
-        </div>
-      </form>
+        <button type="button" onclick="renderUserAuthModalContent('login')" class="btn btn-primary btn-lg" style="width: 100%;">Return to Sign In</button>
+      </div>
     `;
   }
 
   overlay.innerHTML = `
     <div class="modal-box">
       <div class="modal-header">
-        <h3 style="font-size: 1.15rem; font-weight: 900; text-transform: uppercase;">
-          ${mode === 'login' ? 'Student Sign In' : mode === 'signup' ? 'Member Registration' : mode === 'verify' ? 'Email Verification' : 'Password Recovery'}
-        </h3>
-        <button onclick="closeAuthModal()" class="btn btn-secondary btn-sm" style="padding: 0.25rem;">
+        <h3 style="font-size: 1.15rem; font-weight: 900; text-transform: uppercase;">${heading}</h3>
+        <button type="button" onclick="closeAuthModal()" class="btn btn-secondary btn-sm" style="padding: 0.25rem;" aria-label="Close">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
       </div>
@@ -328,24 +384,30 @@ function renderUserAuthModalContent(mode) {
   `;
 }
 
-function handleUserLogin(e) {
+async function handleUserLogin(e) {
   e.preventDefault();
   const email = document.getElementById('user-login-email').value;
   const pass = document.getElementById('user-login-password').value;
-  const res = AuthService.loginUser(email, pass);
+  const errEl = document.getElementById('auth-error-msg');
+  const btn = document.getElementById('user-login-submit');
+  if (btn) btn.disabled = true;
+  if (errEl) errEl.innerText = '';
+
+  const res = await AuthService.loginUser(email, pass);
+  if (btn) btn.disabled = false;
 
   if (res.success && res.user) {
     closeAuthModal();
     showToast(`Welcome back, ${res.user.fullName}!`);
     setTimeout(() => {
       window.location.href = 'my-account.html';
-    }, 400);
+    }, 350);
   } else {
-    document.getElementById('auth-error-msg').innerText = res.message;
+    if (errEl) errEl.innerText = res.message;
   }
 }
 
-function handleUserSignUp(e) {
+async function handleUserSignUp(e) {
   e.preventDefault();
   const fullName = document.getElementById('user-signup-name').value;
   const registerNumber = document.getElementById('user-signup-reg').value;
@@ -354,49 +416,38 @@ function handleUserSignUp(e) {
   const email = document.getElementById('user-signup-email').value;
   const pass = document.getElementById('user-signup-pass').value;
   const passConfirm = document.getElementById('user-signup-pass-confirm').value;
+  const errEl = document.getElementById('auth-error-msg');
+  const btn = document.getElementById('user-signup-submit');
 
   if (pass !== passConfirm) {
-    document.getElementById('auth-error-msg').innerText = 'Passwords do not match.';
+    if (errEl) errEl.innerText = 'Passwords do not match.';
+    return;
+  }
+  if (pass.length < 8) {
+    if (errEl) errEl.innerText = 'Password must be at least 8 characters long.';
     return;
   }
 
-  const res = AuthService.signUpUser({
-    fullName, registerNumber, department, year, email, passwordHash: pass
+  if (btn) btn.disabled = true;
+  if (errEl) errEl.innerText = '';
+
+  const res = await AuthService.signUpUser({
+    fullName, registerNumber, department, year, email, password: pass
   });
+  if (btn) btn.disabled = false;
 
   if (res.success) {
-    renderUserAuthModalContent('verify');
-    document.getElementById('user-verify-email').value = email;
-    if (res.demoToken) {
-      document.getElementById('user-verify-token').value = res.demoToken;
+    closeAuthModal();
+    showToast(res.message);
+    if (res.persistence && res.persistence.warning) {
+      showToast(res.persistence.warning, 'warning');
     }
-    showToast(res.message);
+    setTimeout(() => {
+      window.location.href = 'my-account.html';
+    }, 400);
   } else {
-    document.getElementById('auth-error-msg').innerText = res.message;
+    if (errEl) errEl.innerText = res.message;
   }
-}
-
-function handleUserVerify(e) {
-  e.preventDefault();
-  const email = document.getElementById('user-verify-email').value;
-  const token = document.getElementById('user-verify-token').value;
-  const res = AuthService.verifyEmail(email, token);
-
-  if (res.success) {
-    showToast(res.message);
-    renderUserAuthModalContent('login');
-    document.getElementById('user-login-email').value = email;
-  } else {
-    document.getElementById('auth-error-msg').innerText = res.message;
-  }
-}
-
-function handleUserForgot(e) {
-  e.preventDefault();
-  const email = document.getElementById('user-forgot-email').value;
-  const res = AuthService.requestPasswordReset(email);
-  showToast(res.message, 'info');
-  renderUserAuthModalContent('login');
 }
 
 // --- Authority PIN Auth Modal ---
@@ -416,7 +467,7 @@ function openAuthorityAuthModal() {
           <span class="badge badge-accent">EXECUTIVE ACCESS</span>
           <h3 style="font-size: 1.1rem; font-weight: 900; text-transform: uppercase;">Authority Login</h3>
         </div>
-        <button onclick="closeAuthModal()" class="btn btn-secondary btn-sm" style="padding: 0.25rem;">
+        <button type="button" onclick="closeAuthModal()" class="btn btn-secondary btn-sm" style="padding: 0.25rem;" aria-label="Close">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
       </div>
@@ -428,14 +479,14 @@ function openAuthorityAuthModal() {
           <div>
             <h4 style="font-size: 1.15rem; font-weight: 900; text-transform: uppercase;">Enter Authority PIN</h4>
             <p style="font-size: 0.8rem; color: var(--color-text-muted); margin-top: 0.25rem;">
-              Enter your 4-digit security PIN number to access the Authority Control Center.
+              Enter your security PIN to access the Authority Control Center.
             </p>
           </div>
-          <div class="form-group" style="max-width: 220px; margin: 0 auto; width: 100%;">
-            <input type="password" id="auth-security-pin" class="form-input" maxlength="4" placeholder="• • • •" style="font-size: 1.8rem; text-align: center; letter-spacing: 0.4em; font-family: var(--font-mono); font-weight: 900; padding: 0.6rem;" autofocus required>
+          <div class="form-group" style="max-width: 240px; margin: 0 auto; width: 100%;">
+            <input type="password" id="auth-security-pin" class="form-input" maxlength="32" placeholder="• • • •" style="font-size: 1.6rem; text-align: center; letter-spacing: 0.35em; font-family: var(--font-mono); font-weight: 900; padding: 0.6rem;" autocomplete="off" autofocus required>
           </div>
           <div id="auth-pin-error" style="color: var(--color-danger); font-size: 0.75rem; font-weight: 800; min-height: 1.2rem;"></div>
-          <button type="submit" class="btn btn-accent btn-lg" style="width: 100%; justify-content: center;">
+          <button type="submit" id="auth-pin-submit" class="btn btn-accent btn-lg" style="width: 100%; justify-content: center;">
             <span>UNLOCK GOVERNANCE DASHBOARD</span>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
           </button>
@@ -454,13 +505,18 @@ function openAuthorityAuthModal() {
   }, 100);
 }
 
-function handleAuthorityPinSubmit(e) {
+async function handleAuthorityPinSubmit(e) {
   e.preventDefault();
   const pinInput = document.getElementById('auth-security-pin');
   const errorEl = document.getElementById('auth-pin-error');
+  const submitBtn = document.getElementById('auth-pin-submit');
   const pin = pinInput ? pinInput.value : '';
 
-  const res = AuthService.verifyAuthorityPin(pin);
+  if (submitBtn) submitBtn.disabled = true;
+  if (errorEl) errorEl.innerText = '';
+
+  const res = await AuthService.verifyAuthorityPin(pin);
+  if (submitBtn) submitBtn.disabled = false;
 
   if (res.success) {
     closeAuthModal();
@@ -475,15 +531,4 @@ function handleAuthorityPinSubmit(e) {
       pinInput.focus();
     }
   }
-}
-
-// Global XSS Sanitization Helper
-function escapeHtml(str) {
-  if (typeof str !== 'string') return str || '';
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
 }

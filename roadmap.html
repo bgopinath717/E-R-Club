@@ -92,7 +92,7 @@
       </div>
 
       <!-- Weekly Schedule Banner -->
-      <div class="card-panel-dark" style="display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 3rem;" class="md-flex-row">
+      <div class="card-panel-dark md-flex-row" style="display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 3rem;">
         <div style="display: flex; align-items: center; gap: 1rem;">
           <div style="width: 2.5rem; height: 2.5rem; border: 1px solid var(--color-accent); background-color: rgba(56, 189, 248, 0.15); color: var(--color-accent); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
@@ -191,12 +191,15 @@
         };
 
         const sortedEvents = [...events].sort((a, b) => {
+          const dA = parseEventDate(a);
+          const dB = parseEventDate(b);
+          if (dA && dB && dA !== dB) return dA - dB;
           if (a.id && b.id && a.id.startsWith('event-') && b.id.startsWith('event-')) {
             const numA = parseInt(a.id.replace('event-', ''), 10);
             const numB = parseInt(b.id.replace('event-', ''), 10);
             if (!isNaN(numA) && !isNaN(numB)) return numA - numB;
           }
-          return parseEventDate(a) - parseEventDate(b);
+          return dA - dB;
         });
         const track = document.getElementById('roadmap-timeline-track');
 
@@ -205,6 +208,7 @@
             const isCompleted = evt.status === 'COMPLETED';
             const isUpcoming = evt.status === 'UPCOMING';
             const isLocked = evt.status === 'LOCKED';
+            const safeId = escapeHtml(evt.id);
 
             return `
               <div class="timeline-item">
@@ -214,7 +218,7 @@
 
                 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">
                   <span class="badge badge-light">
-                    SESSION ${String(idx + 1).padStart(2, '0')} • ${evt.date}
+                    SESSION ${String(idx + 1).padStart(2, '0')} • ${escapeHtml(evt.date)}
                   </span>
 
                   ${isCompleted ? '<span class="badge badge-success">COMPLETED</span>' : ''}
@@ -223,28 +227,28 @@
                 </div>
 
                 <!-- Event Card -->
-                <div onclick="${!isLocked ? `openEventDetails('${evt.id}')` : ''}" class="event-card ${isUpcoming ? 'is-upcoming' : ''} ${isLocked ? 'is-locked' : ''}">
+                <div ${!isLocked ? `data-event-id="${safeId}" role="button" tabindex="0"` : ''} class="event-card ${isUpcoming ? 'is-upcoming' : ''} ${isLocked ? 'is-locked' : ''}">
                   <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; border-bottom: 1px solid #F1F5F9; padding-bottom: 0.75rem; margin-bottom: 0.75rem;">
-                    <span class="badge badge-light">${evt.type}</span>
+                    <span class="badge badge-light">${escapeHtml(evt.type)}</span>
                     <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; font-size: 0.75rem; font-weight: 600; color: var(--color-text-dim);">
                       <span style="display: flex; align-items: center; gap: 0.25rem;">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-accent"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                        ${evt.time}
+                        ${escapeHtml(evt.time)}
                       </span>
                       <span style="display: flex; align-items: center; gap: 0.25rem;">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-accent"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
-                        ${evt.venue}
+                        ${escapeHtml(evt.venue)}
                       </span>
                     </div>
                   </div>
 
-                  <h3 style="font-size: 1.35rem; font-weight: 900; text-transform: uppercase; margin-bottom: 0.5rem;">${evt.name}</h3>
-                  <p style="font-size: 0.85rem; color: var(--color-text-muted); line-height: 1.5; margin-bottom: 0.75rem;">${evt.description}</p>
+                  <h3 style="font-size: 1.35rem; font-weight: 900; text-transform: uppercase; margin-bottom: 0.5rem;">${escapeHtml(evt.name)}</h3>
+                  <p style="font-size: 0.85rem; color: var(--color-text-muted); line-height: 1.5; margin-bottom: 0.75rem;">${escapeHtml(evt.description)}</p>
 
                   ${isLocked ? `
                     <div style="padding: 0.75rem; background-color: #F1F5F9; border-radius: var(--radius-sm); font-size: 0.75rem; font-weight: 700; color: var(--color-text-dim); display: flex; align-items: center; gap: 0.5rem;">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                      <span>Scheduled to unlock on ${evt.unlockDate || 'official club release day'}.</span>
+                      <span>Scheduled to unlock on ${escapeHtml(evt.unlockDate || 'official club release day')}.</span>
                     </div>
                   ` : `
                     <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 0.5rem; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: var(--color-primary-hover);">
@@ -263,13 +267,30 @@
         renderRoadmapSettings();
         renderRoadmapTimeline();
 
+        const track = document.getElementById('roadmap-timeline-track');
+        if (track) {
+          track.addEventListener('click', (e) => {
+            const card = e.target.closest('[data-event-id]');
+            if (card) openEventDetails(card.dataset.eventId);
+          });
+          track.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              const card = e.target.closest('[data-event-id]');
+              if (card) {
+                e.preventDefault();
+                openEventDetails(card.dataset.eventId);
+              }
+            }
+          });
+        }
+
         // Listen for Real-Time synchronization events
         window.addEventListener('club-realtime-update', (event) => {
           const detail = event.detail || {};
           if (detail.type === 'events:updated') {
-            renderRoadmapTimeline(detail.data);
+            renderRoadmapTimeline(Array.isArray(detail.data) ? detail.data : undefined);
           } else if (detail.type === 'settings:updated') {
-            renderRoadmapSettings(detail.data);
+            renderRoadmapSettings(detail.data && !detail.data.leadership ? detail.data : undefined);
           } else {
             renderRoadmapSettings();
             renderRoadmapTimeline();
@@ -284,36 +305,48 @@
         const overlay = document.getElementById('generic-modal-overlay');
         if (!overlay) return;
 
+        const safeRegLink = event.registrationLink ? sanitizeUrl(event.registrationLink, '') : '';
+        const safePhotos = Array.isArray(event.photos)
+          ? event.photos.map(p => sanitizeUrl(p, '')).filter(Boolean)
+          : [];
+
         overlay.innerHTML = `
           <div class="modal-box modal-box-lg">
             <div class="modal-header">
               <div style="display: flex; align-items: center; gap: 0.5rem;">
-                <span class="badge badge-light">${event.type}</span>
-                <h3 style="font-size: 1.25rem; font-weight: 900; text-transform: uppercase;">${event.name}</h3>
+                <span class="badge badge-light">${escapeHtml(event.type)}</span>
+                <h3 style="font-size: 1.25rem; font-weight: 900; text-transform: uppercase;">${escapeHtml(event.name)}</h3>
               </div>
-              <button onclick="closeGenericModal()" class="btn btn-secondary btn-sm" style="padding: 0.25rem;">
+              <button type="button" onclick="closeGenericModal()" class="btn btn-secondary btn-sm" style="padding: 0.25rem;" aria-label="Close">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
               </button>
             </div>
 
             <div class="modal-body" style="display: flex; flex-direction: column; gap: 1.25rem;">
               <div style="display: flex; flex-wrap: wrap; gap: 1rem; font-size: 0.8rem; font-weight: 700; background-color: var(--color-light-bg); padding: 1rem; border-radius: var(--radius-md); border: 1px solid var(--color-border-light);">
-                <span>Date: ${event.date}</span>
+                <span>Date: ${escapeHtml(event.date)}</span>
                 <span>•</span>
-                <span>Time: ${event.time}</span>
+                <span>Time: ${escapeHtml(event.time)}</span>
                 <span>•</span>
-                <span>Venue: ${event.venue}</span>
+                <span>Venue: ${escapeHtml(event.venue)}</span>
               </div>
+
+              ${event.topic ? `
+                <div>
+                  <h4 style="font-size: 0.72rem; font-weight: 900; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-primary); margin-bottom: 0.35rem;">Topic</h4>
+                  <p style="font-size: 0.92rem; font-weight: 700; color: var(--color-text-main);">${escapeHtml(event.topic)}</p>
+                </div>
+              ` : ''}
 
               <div>
                 <h4 style="font-size: 0.72rem; font-weight: 900; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-primary); margin-bottom: 0.35rem;">Session Overview</h4>
-                <p style="font-size: 0.9rem; color: var(--color-text-muted); line-height: 1.6;">${event.description}</p>
+                <p style="font-size: 0.9rem; color: var(--color-text-muted); line-height: 1.6;">${escapeHtml(event.description)}</p>
               </div>
 
               ${event.problemStatement ? `
                 <div style="background-color: #FEF3C7; border: 1px solid #FCD34D; border-radius: var(--radius-md); padding: 1rem;">
                   <h4 style="font-size: 0.72rem; font-weight: 900; letter-spacing: 0.15em; text-transform: uppercase; color: #92400E; margin-bottom: 0.25rem;">Problem Statement Challenge</h4>
-                  <p style="font-size: 0.9rem; font-weight: 700; color: #78350F;">"${event.problemStatement}"</p>
+                  <p style="font-size: 0.9rem; font-weight: 700; color: #78350F;">"${escapeHtml(event.problemStatement)}"</p>
                 </div>
               ` : ''}
 
@@ -324,30 +357,44 @@
                     ${event.objectives.map(o => `
                       <li style="display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.85rem; color: var(--color-text-main);">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-accent" style="flex-shrink: 0; margin-top: 0.15rem;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
-                        <span>${o}</span>
+                        <span>${escapeHtml(o)}</span>
                       </li>
                     `).join('')}
                   </ul>
                 </div>
               ` : ''}
 
-              ${event.photos && event.photos.length > 0 ? `
+              ${event.highlights && event.highlights.length > 0 ? `
+                <div>
+                  <h4 style="font-size: 0.72rem; font-weight: 900; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-primary); margin-bottom: 0.5rem;">Highlights</h4>
+                  <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.5rem;">
+                    ${event.highlights.map(h => `
+                      <li style="display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.85rem; color: var(--color-text-main);">
+                        <span style="width: 6px; height: 6px; border-radius: 50%; background-color: var(--color-primary-hover); flex-shrink: 0; margin-top: 0.45rem;"></span>
+                        <span>${escapeHtml(h)}</span>
+                      </li>
+                    `).join('')}
+                  </ul>
+                </div>
+              ` : ''}
+
+              ${safePhotos.length > 0 ? `
                 <div>
                   <h4 style="font-size: 0.72rem; font-weight: 900; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-primary); margin-bottom: 0.5rem;">Event Photographs</h4>
                   <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
-                    ${event.photos.map(p => `<img src="${p}" alt="${event.name}" style="width: 100%; height: 10rem; object-fit: cover; border-radius: var(--radius-md);">`).join('')}
+                    ${safePhotos.map(p => `<img src="${escapeHtml(p)}" alt="${escapeHtml(event.name)}" style="width: 100%; height: 10rem; object-fit: cover; border-radius: var(--radius-md);">`).join('')}
                   </div>
                 </div>
               ` : ''}
             </div>
 
             <div class="modal-footer">
-              ${event.registrationLink ? `
-                <a href="${event.registrationLink}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+              ${safeRegLink ? `
+                <a href="${escapeHtml(safeRegLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
                   <span>Register for Session</span>
                 </a>
               ` : ''}
-              <button onclick="closeGenericModal()" class="btn btn-secondary">Close</button>
+              <button type="button" onclick="closeGenericModal()" class="btn btn-secondary">Close</button>
             </div>
           </div>
         `;

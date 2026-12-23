@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { broadcastRealtimeEvent } from './_realtime.js';
+import { sanitizeUserForClient } from './_security.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -631,11 +632,17 @@ const INITIAL_AUDIT_LOGS = [
   }
 ];
 
-// In-memory global store
+// In-memory store with short TTL for multi-instance serverless freshness
 let memoryDatabase = null;
+let memoryLoadedAt = 0;
+const MEMORY_TTL_MS = 2000;
 
-// Local file paths (resolved relative to api/ folder)
-const DATA_DIR = path.resolve(__dirname, '..', 'data');
+// Local file paths (resolved relative to api/ folder, with cwd fallback for bundled runtimes)
+const CANDIDATE_DATA_DIRS = [
+  path.resolve(__dirname, '..', 'data'),
+  path.resolve(process.cwd(), 'data')
+];
+const DATA_DIR = CANDIDATE_DATA_DIRS.find(dir => fs.existsSync(dir)) || CANDIDATE_DATA_DIRS[0];
 const CLUB_DB_FILE = path.join(DATA_DIR, 'club_db.json');
 const AUTHORITY_FILE = path.join(DATA_DIR, 'authority.json');
 
@@ -649,24 +656,73 @@ function ensureLocalDir() {
   }
 }
 
-// Global Cloud KV / Upstash Redis support
-const CLOUD_SYNC_KEY = 'srm_er_club_full_db_v3';
-const CLOUD_SYNC_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || process.env.CENTRAL_DB_URL || null;
-const CLOUD_SYNC_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || process.env.CENTRAL_DB_TOKEN || null;
+function writeJsonAtomic(filePath, data) {
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
+  fs.renameSync(tmpPath, filePath);
+}
 
-function getCloudBaseUrl() {
-  if (!CLOUD_SYNC_URL) return null;
-  return CLOUD_SYNC_URL.trim().replace(/\/+$/, '');
+// Global Cloud KV / Upstash Redis support (resolved dynamically from environment)
+const CLOUD_SYNC_KEY = 'srm_er_club_full_db_v3';
+
+function getCloudConfig() {
+  const rawUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || process.env.CENTRAL_DB_URL || '';
+  const rawToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || process.env.CENTRAL_DB_TOKEN || '';
+  const baseUrl = rawUrl.trim().replace(/\/+$/, '');
+  const token = rawToken.trim();
+  return {
+    configured: Boolean(baseUrl && token),
+    urlConfigured: Boolean(baseUrl),
+    tokenConfigured: Boolean(token),
+    baseUrl,
+    token
+  };
+}
+
+function appendAuditEntry(db, action, affectedItem, authorityEmail, details = '') {
+  if (!Array.isArray(db.auditLogs)) db.auditLogs = [];
+  const newLog = {
+    id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    action,
+    affectedItem,
+    timestamp: new Date().toISOString(),
+    authorityEmail: authorityEmail || 'authority@srmist.edu.in',
+    details: details || ''
+  };
+  db.auditLogs.unshift(newLog);
+  if (db.auditLogs.length > 200) db.auditLogs.length = 200;
+}
+
+async function pingCloudKV() {
+  const { configured, baseUrl, token } = getCloudConfig();
+  if (!configured) return { connected: false, error: null };
+
+  try {
+    const res = await fetch(`${baseUrl}/`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-cache'
+      },
+      body: JSON.stringify(['PING']),
+      cache: 'no-store'
+    });
+
+    if (!res.ok) {
+      return { connected: false, error: `HTTP ${res.status}` };
+    }
+    const json = await res.json();
+    const ok = json && (json.result === 'PONG' || json.result === 'OK' || json.result === true);
+    return { connected: Boolean(ok), error: ok ? null : (json?.error || 'Unexpected PING response') };
+  } catch (err) {
+    return { connected: false, error: err.message };
+  }
 }
 
 async function fetchFromCloudKV() {
-  const baseUrl = getCloudBaseUrl();
-  if (!baseUrl || !CLOUD_SYNC_TOKEN) {
-    console.warn('[Cloud KV] No URL or Token configured in environment');
-    return null;
-  }
-
-  const token = CLOUD_SYNC_TOKEN.trim();
+  const { configured, baseUrl, token } = getCloudConfig();
+  if (!configured) return null;
 
   // Method 1: Standard POST command format: ["GET", key] to baseUrl/
   try {
@@ -721,13 +777,9 @@ async function fetchFromCloudKV() {
 }
 
 async function saveToCloudKV(data) {
-  const baseUrl = getCloudBaseUrl();
-  if (!baseUrl || !CLOUD_SYNC_TOKEN) {
-    console.warn('[Cloud KV] Cannot save: No URL or Token configured in environment');
-    return false;
-  }
+  const { configured, baseUrl, token } = getCloudConfig();
+  if (!configured) return false;
 
-  const token = CLOUD_SYNC_TOKEN.trim();
   const payloadStr = typeof data === 'string' ? data : JSON.stringify(data);
 
   // Method 1: Standard POST command format: ["SET", key, value] to baseUrl/
@@ -743,7 +795,7 @@ async function saveToCloudKV(data) {
 
     if (res1.ok) {
       const json = await res1.json();
-      if (json && (json.result === 'OK' || json.result === true || json.result === null)) {
+      if (json && (json.result === 'OK' || json.result === true)) {
         return true;
       }
     }
@@ -762,7 +814,12 @@ async function saveToCloudKV(data) {
       body: JSON.stringify({ value: payloadStr })
     });
 
-    if (res2.ok) return true;
+    if (res2.ok) {
+      const json = await res2.json();
+      if (json && (json.result === 'OK' || json.result === true)) {
+        return true;
+      }
+    }
   } catch (err2) {
     console.warn('[Cloud KV] Method 2 save error:', err2.message);
   }
@@ -772,31 +829,66 @@ async function saveToCloudKV(data) {
 
 function getDefaultDatabase() {
   return {
-    leadership: [...INITIAL_AUTHORITY_DATA],
-    teams: [...INITIAL_TEAMS],
-    teamMembers: [...INITIAL_TEAM_MEMBERS],
-    events: [...INITIAL_EVENTS],
+    leadership: INITIAL_AUTHORITY_DATA.map(item => ({ ...item })),
+    teams: INITIAL_TEAMS.map(item => ({ ...item, responsibilities: [...(item.responsibilities || [])] })),
+    teamMembers: INITIAL_TEAM_MEMBERS.map(item => ({ ...item })),
+    events: INITIAL_EVENTS.map(item => ({
+      ...item,
+      objectives: item.objectives ? [...item.objectives] : [],
+      highlights: item.highlights ? [...item.highlights] : [],
+      photos: item.photos ? [...item.photos] : []
+    })),
     visionMission: { ...INITIAL_VISION_MISSION },
-    media: [...INITIAL_MEDIA],
+    media: INITIAL_MEDIA.map(item => ({ ...item })),
     settings: { ...INITIAL_SETTINGS },
-    auditLogs: [...INITIAL_AUDIT_LOGS],
+    auditLogs: INITIAL_AUDIT_LOGS.map(item => ({ ...item })),
     users: [],
-    updatedAt: '2026-08-01T00:00:00.000Z' // Static base timestamp so user local edits are never overwritten
+    updatedAt: '2026-08-01T00:00:00.000Z'
   };
 }
 
+function normalizeDbShape(db) {
+  if (!db || typeof db !== 'object') return getDefaultDatabase();
+  if (!Array.isArray(db.leadership)) db.leadership = [];
+  if (!Array.isArray(db.teams)) db.teams = [];
+  if (!Array.isArray(db.teamMembers)) db.teamMembers = [];
+  if (!Array.isArray(db.events)) db.events = [];
+  if (!db.visionMission || typeof db.visionMission !== 'object') db.visionMission = { ...INITIAL_VISION_MISSION };
+  if (!Array.isArray(db.media)) db.media = [];
+  if (!db.settings || typeof db.settings !== 'object') db.settings = { ...INITIAL_SETTINGS };
+  if (!Array.isArray(db.auditLogs)) db.auditLogs = [];
+  if (!Array.isArray(db.users)) db.users = [];
+  return db;
+}
+
 export const DatabaseService = {
+  getCloudConfig,
+  pingCloudKV,
+
   /**
    * Get the complete Central Database
    */
-  async getDatabase() {
-    if (memoryDatabase) return memoryDatabase;
+  async getDatabase(options = {}) {
+    const bypassCache = Boolean(options.bypassCache);
+    const { configured } = getCloudConfig();
+    const isCacheFresh = memoryDatabase && (Date.now() - memoryLoadedAt < MEMORY_TTL_MS);
 
-    // 1. Try Cloud KV
-    const cloudDb = await fetchFromCloudKV();
-    if (cloudDb && cloudDb.leadership) {
-      memoryDatabase = cloudDb;
+    if (!bypassCache && isCacheFresh) {
       return memoryDatabase;
+    }
+
+    // 1. Try Cloud KV (always authoritative when configured)
+    if (configured) {
+      const cloudDb = await fetchFromCloudKV();
+      if (cloudDb && Array.isArray(cloudDb.leadership)) {
+        memoryDatabase = normalizeDbShape(cloudDb);
+        memoryLoadedAt = Date.now();
+        return memoryDatabase;
+      }
+      // Do not overwrite cache if already populated and KV simply returned empty on first boot
+      if (memoryDatabase) {
+        return memoryDatabase;
+      }
     }
 
     // 2. Try local club_db.json
@@ -805,12 +897,13 @@ export const DatabaseService = {
         const raw = fs.readFileSync(CLUB_DB_FILE, 'utf8');
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.leadership)) {
-          memoryDatabase = parsed;
+          memoryDatabase = normalizeDbShape(parsed);
+          memoryLoadedAt = Date.now();
           return memoryDatabase;
         }
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      console.warn('Could not read local club_db.json:', err?.message);
     }
 
     // 3. Fallback: check legacy authority.json
@@ -830,31 +923,158 @@ export const DatabaseService = {
     }
 
     memoryDatabase = defaultDb;
-    await this.persistDatabase(memoryDatabase);
+    memoryLoadedAt = Date.now();
+    // Seed only in Cloud KV if KV is configured and empty; avoid unexpected disk writes on read-only GET
+    if (configured) {
+      try {
+        await saveToCloudKV(memoryDatabase);
+      } catch {
+        // non-fatal during initial read
+      }
+    }
     return memoryDatabase;
   },
 
   /**
-   * Persist full database to disk / cloud
+   * Public subset of database (never exposes users or auditLogs)
    */
-  async persistDatabase(db) {
-    db.updatedAt = new Date().toISOString();
-    memoryDatabase = db;
+  async getPublicDatabase() {
+    const db = await this.getDatabase();
+    return {
+      leadership: db.leadership || [],
+      teams: db.teams || [],
+      teamMembers: db.teamMembers || [],
+      events: db.events || [],
+      visionMission: db.visionMission || INITIAL_VISION_MISSION,
+      media: db.media || [],
+      settings: db.settings || INITIAL_SETTINGS,
+      updatedAt: db.updatedAt || null
+    };
+  },
 
-    // Save full database to Cloud KV
-    await saveToCloudKV(db);
+  /**
+   * Full database for authenticated Authority sessions (users stripped of passwordHash/salt)
+   */
+  async getAdminDatabase() {
+    const db = await this.getDatabase();
+    return {
+      leadership: db.leadership || [],
+      teams: db.teams || [],
+      teamMembers: db.teamMembers || [],
+      events: db.events || [],
+      visionMission: db.visionMission || INITIAL_VISION_MISSION,
+      media: db.media || [],
+      settings: db.settings || INITIAL_SETTINGS,
+      auditLogs: db.auditLogs || [],
+      users: (db.users || []).map(sanitizeUserForClient).filter(Boolean),
+      updatedAt: db.updatedAt || null
+    };
+  },
 
-    // Save full database to local file
-    try {
-      ensureLocalDir();
-      fs.writeFileSync(CLUB_DB_FILE, JSON.stringify(db, null, 2), 'utf8');
-      // Also update authority.json for legacy backwards compatibility
-      fs.writeFileSync(AUTHORITY_FILE, JSON.stringify(db.leadership, null, 2), 'utf8');
-    } catch (err) {
-      console.warn('Local file write skipped (serverless or read-only):', err?.message);
+  /**
+   * Persist full database to Cloud KV and/or local disk atomically, returning persistence status
+   */
+  async persistWithStatus(db) {
+    const normalized = normalizeDbShape(db);
+    normalized.updatedAt = new Date().toISOString();
+    memoryDatabase = normalized;
+    memoryLoadedAt = Date.now();
+
+    const { configured } = getCloudConfig();
+    if (configured) {
+      const savedCloud = await saveToCloudKV(normalized);
+      if (!savedCloud) {
+        const err = new Error('Failed to persist changes to Cloud KV database.');
+        err.statusCode = 502;
+        throw err;
+      }
+
+      // Best-effort local mirror (ignored on read-only serverless FS)
+      try {
+        ensureLocalDir();
+        writeJsonAtomic(CLUB_DB_FILE, normalized);
+        writeJsonAtomic(AUTHORITY_FILE, normalized.leadership);
+      } catch {
+        // expected on Vercel serverless
+      }
+
+      return {
+        db: memoryDatabase,
+        persistence: {
+          persisted: true,
+          mode: 'cloud-kv',
+          warning: null
+        }
+      };
     }
 
-    return memoryDatabase;
+    // No Cloud KV configured: persist atomically to local disk
+    try {
+      ensureLocalDir();
+      writeJsonAtomic(CLUB_DB_FILE, normalized);
+      writeJsonAtomic(AUTHORITY_FILE, normalized.leadership);
+      return {
+        db: memoryDatabase,
+        persistence: {
+          persisted: true,
+          mode: 'local-file',
+          warning: null
+        }
+      };
+    } catch (err) {
+      console.warn('Local file write unavailable (read-only serverless environment):', err?.message);
+      return {
+        db: memoryDatabase,
+        persistence: {
+          persisted: false,
+          mode: 'ephemeral-memory',
+          warning: 'Changes are stored only in temporary memory. Configure KV_REST_API_URL and KV_REST_API_TOKEN in Vercel for durable persistence.'
+        }
+      };
+    }
+  },
+
+  async persistDatabase(db) {
+    const { db: saved } = await this.persistWithStatus(db);
+    return saved;
+  },
+
+  // ==========================================
+  // --- USERS & ACCOUNTS ---
+  // ==========================================
+  async findUserByEmail(email) {
+    if (!email) return null;
+    const norm = String(email).trim().toLowerCase();
+    const db = await this.getDatabase({ bypassCache: true });
+    return (db.users || []).find(u => u.email && u.email.toLowerCase() === norm) || null;
+  },
+
+  async findUserById(uid) {
+    if (!uid) return null;
+    const db = await this.getDatabase({ bypassCache: true });
+    return (db.users || []).find(u => u.uid === uid) || null;
+  },
+
+  async createUser(userRecord) {
+    const db = await this.getDatabase({ bypassCache: true });
+    db.users.push(userRecord);
+    appendAuditEntry(db, 'Member Registered', userRecord.email, userRecord.email, `${userRecord.fullName} (${userRecord.registerNumber})`);
+    const { persistence } = await this.persistWithStatus(db);
+    return { user: userRecord, persistence };
+  },
+
+  async updateUserPassword(uid, salt, passwordHash, email) {
+    const db = await this.getDatabase({ bypassCache: true });
+    const target = (db.users || []).find(u => u.uid === uid);
+    if (!target) {
+      throw Object.assign(new Error('User not found.'), { statusCode: 404 });
+    }
+    target.salt = salt;
+    target.passwordHash = passwordHash;
+    target.updatedAt = new Date().toISOString();
+    appendAuditEntry(db, 'Password Changed', email || target.email, email || target.email);
+    const { persistence } = await this.persistWithStatus(db);
+    return persistence;
   },
 
   // ==========================================
@@ -867,15 +1087,18 @@ export const DatabaseService = {
 
   async saveAuthorityProfiles(profiles, meta = {}) {
     if (!Array.isArray(profiles)) throw new Error('Profiles must be an array');
-    const db = await this.getDatabase();
+    const db = await this.getDatabase({ bypassCache: true });
     db.leadership = profiles;
-    await this.persistDatabase(db);
-    broadcastRealtimeEvent('leadership:updated', db.leadership, meta);
-    return db.leadership;
+    if (meta.authorityEmail) {
+      appendAuditEntry(db, 'Updated Full Leadership Roster', 'All Officers', meta.authorityEmail);
+    }
+    const { persistence } = await this.persistWithStatus(db);
+    broadcastRealtimeEvent('leadership:updated', null, meta);
+    return { items: db.leadership, persistence };
   },
 
   async updateAuthorityProfile(id, updates, meta = {}) {
-    const db = await this.getDatabase();
+    const db = await this.getDatabase({ bypassCache: true });
     const list = db.leadership || [];
     const index = list.findIndex(item => item.id === id);
     const now = new Date().toISOString();
@@ -895,7 +1118,7 @@ export const DatabaseService = {
         department: updates.department || 'Electronics & Communication Engineering',
         classYear: updates.classYear || 'Final Year',
         email: updates.email || 'leader@srmist.edu.in',
-        phone: updates.phone || '+91 98765 43210',
+        phone: updates.phone || '',
         bio: updates.bio || '',
         photoUrl: updates.photoUrl || null,
         order: updates.order !== undefined ? updates.order : list.length + 1,
@@ -905,25 +1128,34 @@ export const DatabaseService = {
 
     list.sort((a, b) => (a.order || 0) - (b.order || 0));
     db.leadership = list;
-    await this.persistDatabase(db);
-    broadcastRealtimeEvent('leadership:updated', db.leadership, meta);
-    return db.leadership;
+    if (meta.authorityEmail) {
+      const actionLabel = meta.auditAction || (index >= 0 ? 'Updated Leadership Officer' : 'Added Leadership Officer');
+      const targetLabel = `${updates.position || list[index]?.position || 'Officer'}: ${updates.name || list[index]?.name || id}`;
+      appendAuditEntry(db, actionLabel, targetLabel, meta.authorityEmail);
+    }
+    const { persistence } = await this.persistWithStatus(db);
+    broadcastRealtimeEvent('leadership:updated', null, meta);
+    return { items: db.leadership, persistence };
   },
 
   async deleteAuthorityProfile(id, meta = {}) {
-    const db = await this.getDatabase();
+    const db = await this.getDatabase({ bypassCache: true });
+    const existing = (db.leadership || []).find(item => item.id === id);
     db.leadership = (db.leadership || []).filter(item => item.id !== id);
-    await this.persistDatabase(db);
-    broadcastRealtimeEvent('leadership:updated', db.leadership, meta);
-    return db.leadership;
+    if (meta.authorityEmail) {
+      appendAuditEntry(db, 'Deleted Leadership Officer', existing ? `${existing.position}: ${existing.name}` : `ID: ${id}`, meta.authorityEmail);
+    }
+    const { persistence } = await this.persistWithStatus(db);
+    broadcastRealtimeEvent('leadership:updated', null, meta);
+    return { items: db.leadership, persistence };
   },
 
   async updateAuthorityPhoto(id, photoUrl, meta = {}) {
-    return await this.updateAuthorityProfile(id, { photoUrl }, meta);
+    return await this.updateAuthorityProfile(id, { photoUrl }, { ...meta, auditAction: 'Updated Officer Photo' });
   },
 
   async removeAuthorityPhoto(id, meta = {}) {
-    return await this.updateAuthorityProfile(id, { photoUrl: null }, meta);
+    return await this.updateAuthorityProfile(id, { photoUrl: null }, { ...meta, auditAction: 'Removed Officer Photo' });
   },
 
   // ==========================================
@@ -935,7 +1167,7 @@ export const DatabaseService = {
   },
 
   async saveTeam(team, meta = {}) {
-    const db = await this.getDatabase();
+    const db = await this.getDatabase({ bypassCache: true });
     const list = db.teams || [];
     const idx = list.findIndex(t => t.id === team.id);
     if (idx >= 0) {
@@ -945,17 +1177,24 @@ export const DatabaseService = {
     }
     list.sort((a, b) => (a.order || 0) - (b.order || 0));
     db.teams = list;
-    await this.persistDatabase(db);
-    broadcastRealtimeEvent('teams:updated', db.teams, meta);
-    return db.teams;
+    if (meta.authorityEmail) {
+      appendAuditEntry(db, idx >= 0 ? 'Updated Team Division' : 'Created Team Division', team.name || team.id, meta.authorityEmail);
+    }
+    const { persistence } = await this.persistWithStatus(db);
+    broadcastRealtimeEvent('teams:updated', null, meta);
+    return { items: db.teams, persistence };
   },
 
   async deleteTeam(id, meta = {}) {
-    const db = await this.getDatabase();
+    const db = await this.getDatabase({ bypassCache: true });
+    const existing = (db.teams || []).find(t => t.id === id);
     db.teams = (db.teams || []).filter(t => t.id !== id);
-    await this.persistDatabase(db);
-    broadcastRealtimeEvent('teams:updated', db.teams, meta);
-    return db.teams;
+    if (meta.authorityEmail) {
+      appendAuditEntry(db, 'Deleted Team Division', existing ? existing.name : `ID: ${id}`, meta.authorityEmail);
+    }
+    const { persistence } = await this.persistWithStatus(db);
+    broadcastRealtimeEvent('teams:updated', null, meta);
+    return { items: db.teams, persistence };
   },
 
   // ==========================================
@@ -967,7 +1206,7 @@ export const DatabaseService = {
   },
 
   async saveTeamMember(member, meta = {}) {
-    const db = await this.getDatabase();
+    const db = await this.getDatabase({ bypassCache: true });
     const list = db.teamMembers || [];
     const idx = list.findIndex(m => m.id === member.id);
     if (idx >= 0) {
@@ -976,17 +1215,24 @@ export const DatabaseService = {
       list.push(member);
     }
     db.teamMembers = list;
-    await this.persistDatabase(db);
-    broadcastRealtimeEvent('members:updated', db.teamMembers, meta);
-    return db.teamMembers;
+    if (meta.authorityEmail) {
+      appendAuditEntry(db, idx >= 0 ? 'Updated Team Member' : 'Added Team Member', member.name || member.id, meta.authorityEmail);
+    }
+    const { persistence } = await this.persistWithStatus(db);
+    broadcastRealtimeEvent('members:updated', null, meta);
+    return { items: db.teamMembers, persistence };
   },
 
   async deleteTeamMember(id, meta = {}) {
-    const db = await this.getDatabase();
+    const db = await this.getDatabase({ bypassCache: true });
+    const existing = (db.teamMembers || []).find(m => m.id === id);
     db.teamMembers = (db.teamMembers || []).filter(m => m.id !== id);
-    await this.persistDatabase(db);
-    broadcastRealtimeEvent('members:updated', db.teamMembers, meta);
-    return db.teamMembers;
+    if (meta.authorityEmail) {
+      appendAuditEntry(db, 'Removed Team Member', existing ? existing.name : `ID: ${id}`, meta.authorityEmail);
+    }
+    const { persistence } = await this.persistWithStatus(db);
+    broadcastRealtimeEvent('members:updated', null, meta);
+    return { items: db.teamMembers, persistence };
   },
 
   // ==========================================
@@ -998,26 +1244,43 @@ export const DatabaseService = {
   },
 
   async saveEvent(event, meta = {}) {
-    const db = await this.getDatabase();
+    const db = await this.getDatabase({ bypassCache: true });
     const list = db.events || [];
     const idx = list.findIndex(e => e.id === event.id);
     if (idx >= 0) {
-      list[idx] = { ...list[idx], ...event };
+      const merged = { ...list[idx] };
+      for (const [k, v] of Object.entries(event)) {
+        if (v !== undefined) merged[k] = v;
+      }
+      if (!Array.isArray(event.photos)) {
+        merged.photos = list[idx].photos || [];
+      }
+      list[idx] = merged;
     } else {
-      list.push(event);
+      list.push({
+        ...event,
+        photos: Array.isArray(event.photos) ? event.photos : []
+      });
     }
     db.events = list;
-    await this.persistDatabase(db);
-    broadcastRealtimeEvent('events:updated', db.events, meta);
-    return db.events;
+    if (meta.authorityEmail) {
+      appendAuditEntry(db, idx >= 0 ? 'Updated Event/Session' : 'Created Event/Session', event.name || event.id, meta.authorityEmail);
+    }
+    const { persistence } = await this.persistWithStatus(db);
+    broadcastRealtimeEvent('events:updated', null, meta);
+    return { items: db.events, persistence };
   },
 
   async deleteEvent(id, meta = {}) {
-    const db = await this.getDatabase();
+    const db = await this.getDatabase({ bypassCache: true });
+    const existing = (db.events || []).find(e => e.id === id);
     db.events = (db.events || []).filter(e => e.id !== id);
-    await this.persistDatabase(db);
-    broadcastRealtimeEvent('events:updated', db.events, meta);
-    return db.events;
+    if (meta.authorityEmail) {
+      appendAuditEntry(db, 'Deleted Session', existing ? existing.name : `ID: ${id}`, meta.authorityEmail);
+    }
+    const { persistence } = await this.persistWithStatus(db);
+    broadcastRealtimeEvent('events:updated', null, meta);
+    return { items: db.events, persistence };
   },
 
   // ==========================================
@@ -1029,11 +1292,14 @@ export const DatabaseService = {
   },
 
   async saveVisionMission(visionMissionData, meta = {}) {
-    const db = await this.getDatabase();
+    const db = await this.getDatabase({ bypassCache: true });
     db.visionMission = { ...db.visionMission, ...visionMissionData };
-    await this.persistDatabase(db);
-    broadcastRealtimeEvent('visionMission:updated', db.visionMission, meta);
-    return db.visionMission;
+    if (meta.authorityEmail) {
+      appendAuditEntry(db, 'Updated Vision & Mission Charter', 'Official Directives', meta.authorityEmail);
+    }
+    const { persistence } = await this.persistWithStatus(db);
+    broadcastRealtimeEvent('visionMission:updated', null, meta);
+    return { items: db.visionMission, persistence };
   },
 
   // ==========================================
@@ -1045,7 +1311,7 @@ export const DatabaseService = {
   },
 
   async saveMedia(item, meta = {}) {
-    const db = await this.getDatabase();
+    const db = await this.getDatabase({ bypassCache: true });
     const list = db.media || [];
     const idx = list.findIndex(m => m.id === item.id);
     if (idx >= 0) {
@@ -1054,17 +1320,24 @@ export const DatabaseService = {
       list.unshift(item);
     }
     db.media = list;
-    await this.persistDatabase(db);
-    broadcastRealtimeEvent('media:updated', db.media, meta);
-    return db.media;
+    if (meta.authorityEmail) {
+      appendAuditEntry(db, idx >= 0 ? 'Updated Media' : 'Uploaded Media', item.title || item.id, meta.authorityEmail);
+    }
+    const { persistence } = await this.persistWithStatus(db);
+    broadcastRealtimeEvent('media:updated', null, meta);
+    return { items: db.media, persistence };
   },
 
   async deleteMedia(id, meta = {}) {
-    const db = await this.getDatabase();
+    const db = await this.getDatabase({ bypassCache: true });
+    const existing = (db.media || []).find(m => m.id === id);
     db.media = (db.media || []).filter(m => m.id !== id);
-    await this.persistDatabase(db);
-    broadcastRealtimeEvent('media:updated', db.media, meta);
-    return db.media;
+    if (meta.authorityEmail) {
+      appendAuditEntry(db, 'Deleted Media', existing ? existing.title : `ID: ${id}`, meta.authorityEmail);
+    }
+    const { persistence } = await this.persistWithStatus(db);
+    broadcastRealtimeEvent('media:updated', null, meta);
+    return { items: db.media, persistence };
   },
 
   // ==========================================
@@ -1076,11 +1349,14 @@ export const DatabaseService = {
   },
 
   async saveSettings(settingsData, meta = {}) {
-    const db = await this.getDatabase();
+    const db = await this.getDatabase({ bypassCache: true });
     db.settings = { ...db.settings, ...settingsData };
-    await this.persistDatabase(db);
-    broadcastRealtimeEvent('settings:updated', db.settings, meta);
-    return db.settings;
+    if (meta.authorityEmail) {
+      appendAuditEntry(db, 'Updated Website Settings', 'General Configuration', meta.authorityEmail);
+    }
+    const { persistence } = await this.persistWithStatus(db);
+    broadcastRealtimeEvent('settings:updated', null, meta);
+    return { items: db.settings, persistence };
   },
 
   // ==========================================
@@ -1092,29 +1368,19 @@ export const DatabaseService = {
   },
 
   async addAuditLog(action, affectedItem, authorityEmail, details = '') {
-    const db = await this.getDatabase();
-    const logs = db.auditLogs || [];
-    const newLog = {
-      id: `log-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
-      action,
-      affectedItem,
-      timestamp: new Date().toISOString(),
-      authorityEmail: authorityEmail || 'admin@srmist.edu.in',
-      details: details || ''
-    };
-    logs.unshift(newLog);
-    if (logs.length > 200) logs.pop();
-    db.auditLogs = logs;
-    await this.persistDatabase(db);
-    broadcastRealtimeEvent('audit:updated', db.auditLogs);
-    return db.auditLogs;
+    const db = await this.getDatabase({ bypassCache: true });
+    appendAuditEntry(db, action, affectedItem, authorityEmail, details);
+    const { persistence } = await this.persistWithStatus(db);
+    broadcastRealtimeEvent('audit:updated', null, { action: 'log' });
+    return { items: db.auditLogs, persistence };
   },
 
   async clearAuditLogs(authorityEmail) {
-    const db = await this.getDatabase();
+    const db = await this.getDatabase({ bypassCache: true });
     db.auditLogs = [];
-    await this.persistDatabase(db);
-    await this.addAuditLog('Audit Log Purge', 'System Logs', authorityEmail, 'Authority purged history logs.');
-    return db.auditLogs;
+    appendAuditEntry(db, 'Audit Log Purge', 'System Logs', authorityEmail, 'Authority purged history logs.');
+    const { persistence } = await this.persistWithStatus(db);
+    broadcastRealtimeEvent('audit:updated', null, { action: 'clear' });
+    return { items: db.auditLogs, persistence };
   }
 };

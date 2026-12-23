@@ -161,6 +161,29 @@
         </div>
       </div>
 
+      <!-- Change Password Card (visible for member accounts) -->
+      <div id="member-password-card" class="card-panel" style="margin-bottom: 2.5rem; display: none;">
+        <h3 style="font-size: 1.1rem; font-weight: 900; text-transform: uppercase; border-bottom: 1px solid var(--color-border-subtle); padding-bottom: 0.75rem; margin-bottom: 1rem;">
+          Change Password
+        </h3>
+        <form onsubmit="handleMemberPasswordChange(event)" style="display: flex; flex-direction: column; gap: 1rem;">
+          <div class="form-row form-row-2">
+            <div class="form-group">
+              <label class="form-label">Current Password</label>
+              <input type="password" id="member-curr-pass" class="form-input" required autocomplete="current-password">
+            </div>
+            <div class="form-group">
+              <label class="form-label">New Password (min 8 chars)</label>
+              <input type="password" id="member-new-pass" class="form-input" minlength="8" required autocomplete="new-password">
+            </div>
+          </div>
+          <div id="member-pass-msg" style="font-size: 0.8rem; font-weight: 700;"></div>
+          <div>
+            <button type="submit" id="member-pass-btn" class="btn btn-primary btn-sm">Update Password</button>
+          </div>
+        </form>
+      </div>
+
       <!-- Quick Action Navigation Links -->
       <div style="display: grid; grid-template-columns: 1fr; gap: 1.5rem;" class="md-grid-2">
         <a href="roadmap.html" class="btn btn-primary" style="padding: 1.25rem; justify-content: space-between;">
@@ -234,38 +257,79 @@
     <script>
       function renderMemberAccount() {
         const user = AuthService.getCurrentUser();
+        const passCard = document.getElementById('member-password-card');
         if (!user) {
+          if (passCard) passCard.style.display = 'none';
+          const nameEl = document.getElementById('member-profile-name');
+          if (nameEl) nameEl.innerText = 'Not signed in';
           showToast('Please sign in to access your member dashboard.', 'info');
           openUserAuthModal('login');
           return;
         }
 
-        const profile = StorageService.getUserById(user.uid);
         const settings = StorageService.getSettings();
-
         const nameEl = document.getElementById('member-profile-name');
         const emailEl = document.getElementById('member-profile-email');
-        if (nameEl) nameEl.innerText = user.fullName;
-        if (emailEl) emailEl.innerText = user.email;
-        if (profile) {
-          const regEl = document.getElementById('member-profile-reg');
-          const deptEl = document.getElementById('member-profile-dept-badge');
-          const teamEl = document.getElementById('member-profile-team');
-          if (regEl) regEl.innerText = profile.registerNumber || 'N/A';
-          if (deptEl) deptEl.innerText = `${profile.department || 'ECE'} • ${profile.year || 'Student'}`;
-          if (teamEl) teamEl.innerText = profile.team || 'General Member (Unassigned)';
+        const regEl = document.getElementById('member-profile-reg');
+        const deptEl = document.getElementById('member-profile-dept-badge');
+        const teamEl = document.getElementById('member-profile-team');
+
+        if (nameEl) nameEl.innerText = user.fullName || 'Member';
+        if (emailEl) emailEl.innerText = user.email || '';
+        if (regEl) regEl.innerText = user.registerNumber || (user.role === 'authority' ? 'AUTHORITY' : 'N/A');
+        if (deptEl) deptEl.innerText = `${user.department || 'ECE'} • ${user.year || (user.role === 'authority' ? 'Executive Board' : 'Student')}`;
+        if (teamEl) teamEl.innerText = user.team || (user.role === 'authority' ? 'Executive Authority' : 'General Member (Unassigned)');
+
+        if (passCard) {
+          passCard.style.display = user.role === 'user' ? 'block' : 'none';
         }
 
         const instaEl = document.getElementById('member-insta-link');
         const waEl = document.getElementById('member-wa-link');
-        if (instaEl && settings.instagramUrl) instaEl.href = settings.instagramUrl;
-        if (waEl && settings.whatsappUrl) waEl.href = settings.whatsappUrl;
+        if (instaEl && settings.instagramUrl) {
+          const url = sanitizeUrl(settings.instagramUrl, '');
+          if (url) instaEl.href = url;
+        }
+        if (waEl && settings.whatsappUrl) {
+          const url = sanitizeUrl(settings.whatsappUrl, '');
+          if (url) waEl.href = url;
+        }
       }
 
-      document.addEventListener('DOMContentLoaded', () => {
+      async function handleMemberPasswordChange(e) {
+        e.preventDefault();
+        const curr = document.getElementById('member-curr-pass').value;
+        const next = document.getElementById('member-new-pass').value;
+        const msg = document.getElementById('member-pass-msg');
+        const btn = document.getElementById('member-pass-btn');
+        if (btn) btn.disabled = true;
+        if (msg) msg.innerText = '';
+
+        const res = await AuthService.updatePassword(curr, next);
+        if (btn) btn.disabled = false;
+
+        if (res.success) {
+          document.getElementById('member-curr-pass').value = '';
+          document.getElementById('member-new-pass').value = '';
+          if (msg) {
+            msg.style.color = 'var(--color-success)';
+            msg.innerText = res.message;
+          }
+          showToast(res.message);
+        } else {
+          if (msg) {
+            msg.style.color = 'var(--color-danger)';
+            msg.innerText = res.message;
+          }
+        }
+      }
+
+      document.addEventListener('DOMContentLoaded', async () => {
+        if (typeof AuthService !== 'undefined' && AuthService.refreshSession) {
+          await AuthService.refreshSession();
+        }
         renderMemberAccount();
 
-        // Listen for Real-Time synchronization events
         window.addEventListener('club-realtime-update', () => {
           renderMemberAccount();
         });

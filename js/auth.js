@@ -1,51 +1,69 @@
 /**
- * Embedded & Robotics Club Portal - Authentication & Security Service
+ * Embedded & Robotics Club Portal - Authentication Service
  * SRM IST Ramapuram Campus - Department of ECE
+ *
+ * All authentication and PIN verification happen server-side via /api/auth.
+ * No passwords or secret PINs are stored or hardcoded in client-side code.
  */
 
 const SESSION_KEY = 'er_club_current_user_session';
-const PENDING_VERIFICATION_KEY = 'er_club_pending_verification';
-const CREDS_KEY_PREFIX = 'er_club_cred_';
+const TOKEN_KEY = 'er_club_session_token';
 
 const AuthService = {
-  getCreds(email) {
-    return localStorage.getItem(`${CREDS_KEY_PREFIX}${email.toLowerCase()}`);
-  },
-
-  storeCreds(email, passwordHash) {
-    localStorage.setItem(`${CREDS_KEY_PREFIX}${email.toLowerCase()}`, passwordHash);
-  },
-
-  isInitialAuthoritySetupAllowed() {
-    const settings = StorageService.getSettings();
-    const users = StorageService.getUsers();
-    const existingAuthority = users.some(u => u.role === 'authority');
-    return !settings.initialSetupDone && !existingAuthority;
-  },
-
-  AUTHORITY_SECURITY_PIN: '2026',
-
-  verifyAuthorityPin(pin) {
-    const enteredPin = String(pin).trim();
-    if (enteredPin === this.AUTHORITY_SECURITY_PIN) {
-      const session = {
-        uid: 'auth-executive-2026',
-        email: 'authority@srmist.edu.in',
-        fullName: 'Executive Board Authority',
-        role: 'authority',
-        emailVerified: true
-      };
-      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-      StorageService.addAuditLog('Authority Access Granted via Security PIN', 'PIN 2026 Verified', session.email);
-      return { success: true, message: 'Executive Authority access granted!', user: session };
+  cleanupLegacyLocalCreds() {
+    try {
+      const toRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (
+          key &&
+          (key.startsWith('er_club_cred_') ||
+            key.startsWith('er_club_pending_verification') ||
+            key.startsWith('er_reset_token_'))
+        ) {
+          toRemove.push(key);
+        }
+      }
+      toRemove.forEach(k => localStorage.removeItem(k));
+    } catch {
+      // ignore storage errors
     }
-    return { success: false, message: 'Invalid Authority Security PIN. Access Denied.' };
+  },
+
+  setSession(user, token) {
+    try {
+      if (user) {
+        localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+      } else {
+        localStorage.removeItem(SESSION_KEY);
+      }
+      if (token) {
+        sessionStorage.setItem(TOKEN_KEY, token);
+      } else if (token === null) {
+        sessionStorage.removeItem(TOKEN_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  },
+
+  getToken() {
+    try {
+      return sessionStorage.getItem(TOKEN_KEY) || null;
+    } catch {
+      return null;
+    }
+  },
+
+  getAuthHeaders() {
+    const token = this.getToken();
+    return token ? { Authorization: `Bearer ${token}` } : {};
   },
 
   getCurrentUser() {
     try {
-      const data = localStorage.getItem(SESSION_KEY);
-      return data ? JSON.parse(data) : null;
+      const raw = localStorage.getItem(SESSION_KEY);
+      return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
     }
@@ -53,182 +71,162 @@ const AuthService = {
 
   isAuthority() {
     const user = this.getCurrentUser();
-    return !!user && user.role === 'authority';
+    return Boolean(user && user.role === 'authority');
   },
 
-  signUpUser(params) {
-    const emailNorm = params.email.trim().toLowerCase();
-    const users = StorageService.getUsers();
-
-    if (users.some(u => u.email.toLowerCase() === emailNorm)) {
-      return { success: false, message: 'An account with this email address already exists.' };
-    }
-
-    const uid = `usr-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`;
-    const newProfile = {
-      uid,
-      fullName: params.fullName.trim(),
-      registerNumber: params.registerNumber.trim(),
-      department: params.department.trim(),
-      year: params.year.trim(),
-      email: emailNorm,
-      role: 'user',
-      emailVerified: false,
-      createdAt: new Date().toISOString()
-    };
-
-    // Store user profile and credentials
-    StorageService.saveUser(newProfile);
-    this.storeCreds(emailNorm, params.passwordHash);
-
-    // Save pending verification simulation token
-    const token = Math.floor(100000 + Math.random() * 900000).toString();
-    localStorage.setItem(`${PENDING_VERIFICATION_KEY}_${emailNorm}`, JSON.stringify({ token, uid }));
-
-    return {
-      success: true,
-      message: `Account created successfully! A verification code has been dispatched to ${emailNorm}.`,
-      requiresVerification: true,
-      demoToken: token // Included for easy copy-paste/simulation
-    };
-  },
-
-  verifyEmail(email, token) {
-    const emailNorm = email.trim().toLowerCase();
-    const pendingRaw = localStorage.getItem(`${PENDING_VERIFICATION_KEY}_${emailNorm}`);
-    if (!pendingRaw) {
-      const user = StorageService.getUsers().find(u => u.email.toLowerCase() === emailNorm);
-      if (user && user.emailVerified) {
-        return { success: true, message: 'Your email address is already verified.' };
+  async refreshSession() {
+    try {
+      const res = await fetch('/api/auth', {
+        method: 'GET',
+        headers: {
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          ...this.getAuthHeaders()
+        },
+        credentials: 'same-origin',
+        cache: 'no-store'
+      });
+      if (!res.ok) return this.getCurrentUser();
+      const json = await res.json();
+      if (json && json.authenticated && json.user) {
+        this.setSession(json.user);
+        return json.user;
       }
-      return { success: false, message: 'Invalid or expired verification session.' };
-    }
-
-    const pending = JSON.parse(pendingRaw);
-    if (pending.token === token || token === 'VERIFY_DEMO_TOKEN') {
-      const users = StorageService.getUsers();
-      const user = users.find(u => u.uid === pending.uid || u.email.toLowerCase() === emailNorm);
-      if (user) {
-        user.emailVerified = true;
-        StorageService.saveUser(user);
-        localStorage.removeItem(`${PENDING_VERIFICATION_KEY}_${emailNorm}`);
-        return { success: true, message: 'Email address verified successfully! You may now log in.' };
+      this.setSession(null, null);
+      if (typeof StorageService !== 'undefined' && StorageService.clearAdminCaches) {
+        StorageService.clearAdminCaches();
       }
+      return null;
+    } catch {
+      return this.getCurrentUser();
     }
-
-    return { success: false, message: 'Incorrect verification code or link.' };
   },
 
-  loginUser(email, passwordHash) {
-    const emailNorm = email.trim().toLowerCase();
-    const storedHash = this.getCreds(emailNorm);
-
-    if (!storedHash || storedHash !== passwordHash) {
-      return { success: false, message: 'Invalid email address or password combination.' };
+  async verifyAuthorityPin(pin) {
+    try {
+      const res = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ action: 'verifyPin', pin: String(pin ?? '').trim() })
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success && json.user) {
+        this.setSession(json.user, json.token || null);
+        return { success: true, message: json.message || 'Executive Authority access granted.', user: json.user };
+      }
+      return { success: false, message: json.message || 'Invalid Authority Security PIN. Access Denied.' };
+    } catch {
+      return { success: false, message: 'Unable to reach the authentication server. Please try again.' };
     }
-
-    const user = StorageService.getUsers().find(u => u.email.toLowerCase() === emailNorm);
-    if (!user) {
-      return { success: false, message: 'User profile record not found.' };
-    }
-
-    if (!user.emailVerified) {
-      return {
-        success: false,
-        message: 'Your email address has not been verified yet. Please verify your email before logging in.'
-      };
-    }
-
-    const session = {
-      uid: user.uid,
-      email: user.email,
-      fullName: user.fullName,
-      role: user.role,
-      emailVerified: user.emailVerified
-    };
-
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-    return { success: true, message: 'Logged in successfully!', user: session };
   },
 
-  requestPasswordReset(email) {
-    const emailNorm = email.trim().toLowerCase();
-    const user = StorageService.getUsers().find(u => u.email.toLowerCase() === emailNorm);
-    if (!user) {
-      return {
-        success: true,
-        message: `If an account associated with ${emailNorm} exists, a password reset link has been dispatched.`
-      };
+  async signUpUser(params) {
+    try {
+      const res = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          action: 'signup',
+          fullName: params.fullName,
+          registerNumber: params.registerNumber,
+          department: params.department,
+          year: params.year,
+          email: params.email,
+          password: params.password
+        })
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success && json.user) {
+        this.setSession(json.user, json.token || null);
+        return {
+          success: true,
+          message: json.message || 'Account created successfully!',
+          user: json.user,
+          persistence: json.persistence || null
+        };
+      }
+      return { success: false, message: json.message || 'Registration failed. Please check your details.' };
+    } catch {
+      return { success: false, message: 'Unable to reach the registration server. Please try again.' };
     }
-
-    const resetToken = Math.floor(100000 + Math.random() * 900000).toString();
-    localStorage.setItem(`er_reset_token_${emailNorm}`, resetToken);
-
-    return {
-      success: true,
-      message: `Password reset instruction sent to ${emailNorm}.`,
-      demoResetToken: resetToken
-    };
   },
 
-  confirmPasswordReset(email, token, newPasswordHash) {
-    const emailNorm = email.trim().toLowerCase();
-    const storedToken = localStorage.getItem(`er_reset_token_${emailNorm}`);
-
-    if (!storedToken || (storedToken !== token && token !== 'RESET_DEMO_TOKEN')) {
-      return { success: false, message: 'Invalid or expired password reset token.' };
+  async loginUser(email, password) {
+    try {
+      const res = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          action: 'login',
+          email,
+          password
+        })
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success && json.user) {
+        this.setSession(json.user, json.token || null);
+        return {
+          success: true,
+          message: json.message || 'Logged in successfully!',
+          user: json.user
+        };
+      }
+      return { success: false, message: json.message || 'Invalid email address or password.' };
+    } catch {
+      return { success: false, message: 'Unable to reach the authentication server. Please try again.' };
     }
-
-    this.storeCreds(emailNorm, newPasswordHash);
-    localStorage.removeItem(`er_reset_token_${emailNorm}`);
-    StorageService.addAuditLog('Password Reset Completed', `Account: ${emailNorm}`, emailNorm);
-
-    return { success: true, message: 'Password updated successfully. You can now log in with your new password.' };
   },
 
-  setupFirstAuthorityAccount(params) {
-    const emailNorm = params.email.trim().toLowerCase();
-    const uid = `auth-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`;
-    
-    const adminProfile = {
-      uid,
-      fullName: params.fullName.trim(),
-      registerNumber: params.registerNumber || 'FACULTY-001',
-      department: params.department || 'ECE',
-      year: 'FACULTY',
-      email: emailNorm,
-      role: 'authority',
-      emailVerified: true,
-      createdAt: new Date().toISOString()
-    };
-
-    StorageService.saveUser(adminProfile);
-    this.storeCreds(emailNorm, params.passwordHash);
-
-    const settings = StorageService.getSettings();
-    settings.initialSetupDone = true;
-    StorageService.saveSettings(settings, emailNorm);
-
-    StorageService.addAuditLog('Authority Account Initialized', emailNorm, emailNorm, 'First executive authority master account created.');
-
-    return {
-      success: true,
-      message: 'Executive Authority account initialized successfully! You may now sign in.'
-    };
-  },
-
-  updatePassword(email, oldPasswordHash, newPasswordHash) {
-    const emailNorm = email.trim().toLowerCase();
-    const stored = this.getCreds(emailNorm);
-    if (stored !== oldPasswordHash) {
-      return { success: false, message: 'Current password does not match our records.' };
+  async updatePassword(currentPassword, newPassword) {
+    try {
+      const res = await fetch('/api/auth', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...this.getAuthHeaders()
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          action: 'changePassword',
+          currentPassword,
+          newPassword
+        })
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success) {
+        return { success: true, message: json.message || 'Password updated successfully.' };
+      }
+      return { success: false, message: json.message || 'Could not update password.' };
+    } catch {
+      return { success: false, message: 'Unable to reach the server. Please try again.' };
     }
-    this.storeCreds(emailNorm, newPasswordHash);
-    StorageService.addAuditLog('Password Changed', emailNorm, emailNorm);
-    return { success: true, message: 'Password updated successfully.' };
   },
 
-  logout() {
-    localStorage.removeItem(SESSION_KEY);
+  async logout() {
+    try {
+      await fetch('/api/auth', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...this.getAuthHeaders()
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify({ action: 'logout' })
+      });
+    } catch {
+      // still clear local session even if server unreachable
+    }
+    this.setSession(null, null);
+    if (typeof StorageService !== 'undefined' && StorageService.clearAdminCaches) {
+      StorageService.clearAdminCaches();
+    }
   }
 };
+
+AuthService.cleanupLegacyLocalCreds();
+
+if (typeof window !== 'undefined') {
+  window.AuthService = AuthService;
+}

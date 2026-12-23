@@ -1,45 +1,50 @@
 /**
- * Embedded & Robotics Club - Database Status & Health Check API
+ * Embedded & Robotics Club - Database Status & Health Check API (Read-Only)
  * SRM IST Ramapuram Campus - Department of ECE
  */
 
 import { DatabaseService } from './_db.js';
+import { setApiHeaders, sendJson, isUsingDefaultPin } from './_security.js';
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  setApiHeaders(res, 'GET, OPTIONS');
 
-  const hasKvUrl = !!(process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || process.env.CENTRAL_DB_URL);
-  const hasKvToken = !!(process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || process.env.CENTRAL_DB_TOKEN);
+  if (req.method === 'OPTIONS') {
+    res.statusCode = 204;
+    res.end();
+    return;
+  }
+
+  if (req.method !== 'GET') {
+    return sendJson(res, 405, { success: false, message: 'Method Not Allowed' });
+  }
 
   try {
-    const db = await DatabaseService.getDatabase();
-    
-    // Quick test write and read
+    const cloudCfg = DatabaseService.getCloudConfig();
+    const db = await DatabaseService.getPublicDatabase();
+
     let cloudConnected = false;
     let cloudError = null;
-
-    if (hasKvUrl && hasKvToken) {
-      try {
-        const testRes = await DatabaseService.persistDatabase(db);
-        if (testRes) cloudConnected = true;
-      } catch (err) {
-        cloudError = err.message;
-      }
+    if (cloudCfg.configured) {
+      const ping = await DatabaseService.pingCloudKV();
+      cloudConnected = ping.connected;
+      cloudError = ping.error;
     }
 
-    res.statusCode = 200;
-    res.end(JSON.stringify({
+    return sendJson(res, 200, {
       success: true,
       status: 'online',
       cloudDatabase: {
-        configured: hasKvUrl && hasKvToken,
+        configured: cloudCfg.configured,
         connected: cloudConnected,
         error: cloudError,
-        urlConfigured: hasKvUrl,
-        tokenConfigured: hasKvToken,
-        provider: 'Upstash Redis / Vercel KV'
+        urlConfigured: cloudCfg.urlConfigured,
+        tokenConfigured: cloudCfg.tokenConfigured,
+        provider: 'Upstash Redis / Vercel KV',
+        storageMode: cloudCfg.configured ? (cloudConnected ? 'cloud-kv' : 'cloud-kv-unreachable') : 'local-or-ephemeral'
+      },
+      security: {
+        customAuthorityPinConfigured: !isUsingDefaultPin()
       },
       dataCounts: {
         leadership: (db.leadership || []).length,
@@ -50,12 +55,11 @@ export default async function handler(req, res) {
       },
       lastUpdated: db.updatedAt || null,
       serverTime: new Date().toISOString()
-    }, null, 2));
+    });
   } catch (err) {
-    res.statusCode = 500;
-    res.end(JSON.stringify({
+    return sendJson(res, 500, {
       success: false,
       error: err.message
-    }));
+    });
   }
 }

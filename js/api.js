@@ -1,682 +1,312 @@
 /**
  * Embedded & Robotics Club - Central API Client Service
  * SRM IST Ramapuram Campus - Department of ECE
- * 
- * Manages communication with backend APIs and ensures local persistence fallback
- * for real-time multi-device synchronization and offline-first data retention.
+ *
+ * Communicates with backend API routes using authenticated sessions.
+ * Never fakes success on HTTP 4xx/5xx errors or hardcodes secret PINs.
  */
 
 const ApiService = {
-  AUTHORITY_PIN: '2026',
-
-  getHeaders(pin) {
+  getHeaders(extra = {}, includeJsonContentType = true) {
     const headers = {
-      'Content-Type': 'application/json',
       'Cache-Control': 'no-cache, no-store, must-revalidate',
       'Pragma': 'no-cache'
     };
-    const activePin = pin || this.AUTHORITY_PIN;
-    if (activePin) {
-      headers['x-authority-pin'] = String(activePin).trim();
+    if (includeJsonContentType) {
+      headers['Content-Type'] = 'application/json';
     }
+    if (typeof AuthService !== 'undefined' && AuthService.getAuthHeaders) {
+      Object.assign(headers, AuthService.getAuthHeaders());
+    }
+    Object.entries(extra).forEach(([k, v]) => {
+      if (v === undefined) delete headers[k];
+      else headers[k] = v;
+    });
     return headers;
   },
 
+  async requestJson(url, options = {}) {
+    try {
+      const method = (options.method || 'GET').toUpperCase();
+      const hasBody = options.body !== undefined && options.body !== null;
+      const res = await fetch(url, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        ...options,
+        headers: this.getHeaders(options.headers || {}, hasBody && method !== 'GET')
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        return {
+          success: false,
+          status: res.status,
+          message: (json && json.message) || `Request failed (HTTP ${res.status}).`
+        };
+      }
+      return json || { success: false, status: res.status, message: 'Empty server response.' };
+    } catch {
+      return {
+        success: false,
+        offline: true,
+        message: 'Network error: unable to reach the backend server.'
+      };
+    }
+  },
+
+  notifyChange(eventType) {
+    if (typeof RealtimeService !== 'undefined' && RealtimeService.notifyMutation) {
+      RealtimeService.notifyMutation(eventType, null, { timestamp: Date.now() });
+    }
+  },
+
   /**
-   * Fetch complete initial database state
+   * Fetch lightweight DB timestamp for cross-device sync polling
+   */
+  async getPortalVersion() {
+    const res = await this.requestJson(`/api/data?versionOnly=1&_t=${Date.now()}`, { method: 'GET' });
+    return res && res.success ? (res.updatedAt || null) : null;
+  },
+
+  /**
+   * Check backend & Cloud KV connectivity status (read-only)
+   */
+  async checkStatus() {
+    return await this.requestJson(`/api/status?_t=${Date.now()}`, { method: 'GET' });
+  },
+
+  /**
+   * Fetch authoritative portal state from backend
    */
   async getInitialPortalData() {
-    try {
-      const res = await fetch(`/api/data?_t=${Date.now()}`, {
-        headers: {
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-          'Pragma': 'no-cache'
-        },
-        cache: 'no-store'
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json && json.success && json.data) {
-          const ts = json.data.updatedAt ? new Date(json.data.updatedAt).getTime() : 0;
-          if (typeof StorageService !== 'undefined') {
-            StorageService.hydrateAll(json.data, ts);
-          }
-          return json.data;
-        }
+    const res = await fetch(`/api/data?_t=${Date.now()}`, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: typeof AuthService !== 'undefined' && AuthService.getAuthHeaders
+        ? { 'Cache-Control': 'no-cache, no-store, must-revalidate', Pragma: 'no-cache', ...AuthService.getAuthHeaders() }
+        : { 'Cache-Control': 'no-cache, no-store, must-revalidate', Pragma: 'no-cache' },
+      cache: 'no-store'
+    }).catch(() => null);
+
+    if (!res || !res.ok) return null;
+    const json = await res.json().catch(() => null);
+    if (json && json.success && json.data) {
+      const ts = json.data.updatedAt ? new Date(json.data.updatedAt).getTime() : Date.now();
+      if (typeof StorageService !== 'undefined') {
+        StorageService.hydrateAll(json.data, ts, {
+          force: true,
+          isAuthorityView: Boolean(json.isAuthorityView)
+        });
       }
-    } catch (err) {
-      console.warn('Initial data fetch warning (operating in local state):', err);
+      return {
+        ...json.data,
+        _isAuthorityView: Boolean(json.isAuthorityView)
+      };
     }
     return null;
   },
 
-  /**
-   * Fetch current authority profiles from central database with Storage fallback
-   */
   async getAuthority() {
-    try {
-      const res = await fetch(`/api/authority?_t=${Date.now()}`, {
-        headers: {
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-          'Pragma': 'no-cache'
-        },
-        cache: 'no-store'
-      });
-
-      if (res.ok) {
-        const json = await res.json();
-        if (json && json.success && Array.isArray(json.data) && json.data.length > 0) {
-          let latestTs = 0;
-          json.data.forEach(item => {
-            if (item.updatedAt) {
-              const itemTs = new Date(item.updatedAt).getTime();
-              if (itemTs > latestTs) latestTs = itemTs;
-            }
-          });
-          if (typeof StorageService !== 'undefined') {
-            StorageService.hydrateLeadership(json.data, latestTs);
-          }
-          return typeof StorageService !== 'undefined' ? StorageService.getLeadership() : json.data;
-        }
+    const res = await this.requestJson(`/api/authority?_t=${Date.now()}`, { method: 'GET' });
+    if (res && res.success && Array.isArray(res.data)) {
+      if (typeof StorageService !== 'undefined') {
+        StorageService.hydrateLeadership(res.data, Date.now(), true);
       }
-    } catch (err) {
-      console.warn('API fetch warning, falling back to local storage data:', err);
+      return res.data;
     }
-    return typeof StorageService !== 'undefined' ? StorageService.getLeadership() : (typeof initialLeadership !== 'undefined' ? initialLeadership : []);
+    return typeof StorageService !== 'undefined' ? StorageService.getLeadership() : [];
   },
 
-  /**
-   * Save or update an authority profile (offline-first & multi-device sync)
-   */
-  async saveAuthority(member, pin, authorityEmail) {
-    const localUpdated = typeof StorageService !== 'undefined' ? StorageService.saveLeadership(member, authorityEmail) : [member];
-
-    try {
-      const payload = { ...member };
-      if (authorityEmail) payload.authorityEmail = authorityEmail;
-      const res = await fetch('/api/authority', {
-        method: 'PUT',
-        headers: this.getHeaders(pin),
-        body: JSON.stringify(payload)
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.success && Array.isArray(data.data)) {
-          if (typeof StorageService !== 'undefined') {
-            StorageService.hydrateLeadership(data.data, Date.now());
-          }
-          if (typeof RealtimeService !== 'undefined') {
-            RealtimeService.publishCloudEvent('leadership:updated', data.data, { action: 'save', authorityEmail, timestamp: Date.now() });
-          }
-          return data;
-        }
-      }
-    } catch (err) {
-      console.warn('API save fallback to local storage:', err);
+  async saveAuthority(member) {
+    const res = await this.requestJson('/api/authority', {
+      method: 'PUT',
+      body: JSON.stringify(member)
+    });
+    if (res.success && Array.isArray(res.data)) {
+      StorageService.hydrateLeadership(res.data, Date.now(), true);
+      this.notifyChange('leadership:updated');
     }
-
-    if (typeof RealtimeService !== 'undefined') {
-      RealtimeService.publishCloudEvent('leadership:updated', localUpdated, { action: 'save', authorityEmail, timestamp: Date.now() });
-    }
-    return { success: true, localOnly: true, data: localUpdated, message: 'Officer updated successfully.' };
+    return res;
   },
 
-  /**
-   * Save entire authority roster
-   */
-  async saveAllAuthority(authorityList, pin, authorityEmail) {
-    if (typeof StorageService !== 'undefined' && Array.isArray(authorityList)) {
-      StorageService.hydrateLeadership(authorityList);
+  async saveAllAuthority(authorityList) {
+    const res = await this.requestJson('/api/authority', {
+      method: 'PUT',
+      body: JSON.stringify({ authority: authorityList })
+    });
+    if (res.success && Array.isArray(res.data)) {
+      StorageService.hydrateLeadership(res.data, Date.now(), true);
+      this.notifyChange('leadership:updated');
     }
-
-    try {
-      const payload = { authority: authorityList };
-      if (authorityEmail) payload.authorityEmail = authorityEmail;
-      const res = await fetch('/api/authority', {
-        method: 'PUT',
-        headers: this.getHeaders(pin),
-        body: JSON.stringify(payload)
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
-          RealtimeService.publishCloudEvent('leadership:updated', data.data, { action: 'saveAll', authorityEmail });
-        }
-        return data;
-      }
-    } catch (err) {
-      console.warn('API roster save fallback to local storage:', err);
-    }
-
-    const currentList = typeof StorageService !== 'undefined' ? StorageService.getLeadership() : authorityList;
-    if (typeof RealtimeService !== 'undefined') {
-      RealtimeService.publishCloudEvent('leadership:updated', currentList, { action: 'saveAll', authorityEmail });
-    }
-    return { success: true, localOnly: true, data: currentList, message: 'Roster saved successfully.' };
+    return res;
   },
 
-  /**
-   * Delete an authority profile
-   */
-  async deleteAuthority(id, pin, authorityEmail) {
-    if (typeof StorageService !== 'undefined') {
-      StorageService.deleteLeadership(id, authorityEmail);
+  async deleteAuthority(id) {
+    const res = await this.requestJson(`/api/authority?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE'
+    });
+    if (res.success && Array.isArray(res.data)) {
+      StorageService.hydrateLeadership(res.data, Date.now(), true);
+      this.notifyChange('leadership:updated');
     }
-
-    try {
-      const res = await fetch(`/api/authority?id=${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-        headers: this.getHeaders(pin),
-        body: authorityEmail ? JSON.stringify({ authorityEmail }) : undefined
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
-          RealtimeService.publishCloudEvent('leadership:updated', data.data, { action: 'delete', authorityEmail });
-        }
-        return data;
-      }
-    } catch (err) {
-      console.warn('API delete fallback to local storage:', err);
-    }
-
-    const currentList = typeof StorageService !== 'undefined' ? StorageService.getLeadership() : [];
-    if (typeof RealtimeService !== 'undefined') {
-      RealtimeService.publishCloudEvent('leadership:updated', currentList, { action: 'delete', authorityEmail });
-    }
-    return { success: true, localOnly: true, data: currentList, message: 'Officer removed successfully.' };
+    return res;
   },
 
-  /**
-   * Upload or change photo
-   */
-  async uploadPhoto(id, photoData, pin, authorityEmail) {
-    if (typeof StorageService !== 'undefined') {
-      const list = StorageService.getLeadership();
-      const member = list.find(m => m.id === id);
-      if (member) {
-        member.photoUrl = photoData;
-        StorageService.saveLeadership(member, authorityEmail);
-      }
+  async uploadPhoto(id, photoData) {
+    const res = await this.requestJson('/api/authority/photo', {
+      method: 'POST',
+      body: JSON.stringify({ id, photoData })
+    });
+    if (res.success && Array.isArray(res.data)) {
+      StorageService.hydrateLeadership(res.data, Date.now(), true);
+      this.notifyChange('leadership:photo_updated');
     }
-
-    try {
-      const res = await fetch('/api/authority/photo', {
-        method: 'POST',
-        headers: this.getHeaders(pin),
-        body: JSON.stringify({ id, photoData, authorityEmail })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
-          RealtimeService.publishCloudEvent('leadership:photo_updated', data.data, { action: 'uploadPhoto', authorityEmail });
-        }
-        return data;
-      }
-    } catch (err) {
-      console.warn('API photo upload fallback to local storage:', err);
-    }
-
-    const currentList = typeof StorageService !== 'undefined' ? StorageService.getLeadership() : [];
-    if (typeof RealtimeService !== 'undefined') {
-      RealtimeService.publishCloudEvent('leadership:photo_updated', currentList, { action: 'uploadPhoto', authorityEmail });
-    }
-    return { success: true, localOnly: true, photoUrl: photoData, message: 'Photo updated successfully.' };
+    return res;
   },
 
-  /**
-   * Remove photo
-   */
-  async removePhoto(id, pin, authorityEmail) {
-    if (typeof StorageService !== 'undefined') {
-      const list = StorageService.getLeadership();
-      const member = list.find(m => m.id === id);
-      if (member) {
-        member.photoUrl = null;
-        StorageService.saveLeadership(member, authorityEmail);
-      }
+  async removePhoto(id) {
+    const res = await this.requestJson(`/api/authority/photo?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE'
+    });
+    if (res.success && Array.isArray(res.data)) {
+      StorageService.hydrateLeadership(res.data, Date.now(), true);
+      this.notifyChange('leadership:photo_updated');
     }
-
-    try {
-      const res = await fetch(`/api/authority/photo?id=${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-        headers: this.getHeaders(pin),
-        body: authorityEmail ? JSON.stringify({ authorityEmail }) : undefined
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.success && data.data && typeof RealtimeService !== 'undefined') {
-          RealtimeService.publishCloudEvent('leadership:photo_updated', data.data, { action: 'removePhoto', authorityEmail });
-        }
-        return data;
-      }
-    } catch (err) {
-      console.warn('API photo removal fallback to local storage:', err);
-    }
-
-    const currentList = typeof StorageService !== 'undefined' ? StorageService.getLeadership() : [];
-    if (typeof RealtimeService !== 'undefined') {
-      RealtimeService.publishCloudEvent('leadership:photo_updated', currentList, { action: 'removePhoto', authorityEmail });
-    }
-    return { success: true, localOnly: true, message: 'Photo removed successfully.' };
+    return res;
   },
 
-  // ==========================================
-  // --- TEAMS API ---
-  // ==========================================
-  async saveTeam(team, pin, authorityEmail) {
-    const localUpdated = typeof StorageService !== 'undefined' ? StorageService.saveTeam(team, authorityEmail) : [team];
-
-    try {
-      const res = await fetch('/api/data', {
-        method: 'POST',
-        headers: this.getHeaders(pin),
-        body: JSON.stringify({
-          entity: 'teams',
-          action: 'save',
-          data: team,
-          authorityEmail
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.success && Array.isArray(data.data)) {
-          if (typeof StorageService !== 'undefined') {
-            StorageService.hydrateTeams(data.data, Date.now());
-          }
-          if (typeof RealtimeService !== 'undefined') {
-            RealtimeService.publishCloudEvent('teams:updated', data.data, { action: 'save', authorityEmail, timestamp: Date.now() });
-          }
-          return data;
-        }
-      }
-    } catch (err) {
-      console.warn('API saveTeam fallback to local storage:', err);
+  async saveTeam(team) {
+    const res = await this.requestJson('/api/data', {
+      method: 'POST',
+      body: JSON.stringify({ entity: 'teams', action: 'save', data: team })
+    });
+    if (res.success && Array.isArray(res.data)) {
+      StorageService.hydrateTeams(res.data, Date.now(), true);
+      this.notifyChange('teams:updated');
     }
-
-    if (typeof RealtimeService !== 'undefined') {
-      RealtimeService.publishCloudEvent('teams:updated', localUpdated, { action: 'save', authorityEmail, timestamp: Date.now() });
-    }
-    return { success: true, localOnly: true, data: localUpdated, message: 'Division saved successfully.' };
+    return res;
   },
 
-  async deleteTeam(id, pin, authorityEmail) {
-    const localUpdated = typeof StorageService !== 'undefined' ? StorageService.deleteTeam(id, authorityEmail) : [];
-
-    try {
-      const res = await fetch('/api/data', {
-        method: 'POST',
-        headers: this.getHeaders(pin),
-        body: JSON.stringify({
-          entity: 'teams',
-          action: 'delete',
-          id,
-          authorityEmail
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.success && Array.isArray(data.data)) {
-          if (typeof StorageService !== 'undefined') {
-            StorageService.hydrateTeams(data.data, Date.now());
-          }
-          if (typeof RealtimeService !== 'undefined') {
-            RealtimeService.publishCloudEvent('teams:updated', data.data, { action: 'delete', authorityEmail, timestamp: Date.now() });
-          }
-          return data;
-        }
-      }
-    } catch (err) {
-      console.warn('API deleteTeam fallback to local storage:', err);
+  async deleteTeam(id) {
+    const res = await this.requestJson('/api/data', {
+      method: 'POST',
+      body: JSON.stringify({ entity: 'teams', action: 'delete', id })
+    });
+    if (res.success && Array.isArray(res.data)) {
+      StorageService.hydrateTeams(res.data, Date.now(), true);
+      this.notifyChange('teams:updated');
     }
-
-    if (typeof RealtimeService !== 'undefined') {
-      RealtimeService.publishCloudEvent('teams:updated', localUpdated, { action: 'delete', authorityEmail, timestamp: Date.now() });
-    }
-    return { success: true, localOnly: true, data: localUpdated, message: 'Division removed successfully.' };
+    return res;
   },
 
-  // ==========================================
-  // --- MEMBERS API ---
-  // ==========================================
-  async saveMember(member, pin, authorityEmail) {
-    const localUpdated = typeof StorageService !== 'undefined' ? StorageService.saveTeamMember(member, authorityEmail) : [member];
-
-    try {
-      const res = await fetch('/api/data', {
-        method: 'POST',
-        headers: this.getHeaders(pin),
-        body: JSON.stringify({
-          entity: 'members',
-          action: 'save',
-          data: member,
-          authorityEmail
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.success && Array.isArray(data.data)) {
-          if (typeof StorageService !== 'undefined') {
-            StorageService.hydrateTeamMembers(data.data, Date.now());
-          }
-          if (typeof RealtimeService !== 'undefined') {
-            RealtimeService.publishCloudEvent('members:updated', data.data, { action: 'save', authorityEmail, timestamp: Date.now() });
-          }
-          return data;
-        }
-      }
-    } catch (err) {
-      console.warn('API saveMember fallback to local storage:', err);
+  async saveMember(member) {
+    const res = await this.requestJson('/api/data', {
+      method: 'POST',
+      body: JSON.stringify({ entity: 'members', action: 'save', data: member })
+    });
+    if (res.success && Array.isArray(res.data)) {
+      StorageService.hydrateTeamMembers(res.data, Date.now(), true);
+      this.notifyChange('members:updated');
     }
-
-    if (typeof RealtimeService !== 'undefined') {
-      RealtimeService.publishCloudEvent('members:updated', localUpdated, { action: 'save', authorityEmail, timestamp: Date.now() });
-    }
-    return { success: true, localOnly: true, data: localUpdated, message: 'Team member saved successfully.' };
+    return res;
   },
 
-  async deleteMember(id, pin, authorityEmail) {
-    const localUpdated = typeof StorageService !== 'undefined' ? StorageService.deleteTeamMember(id, authorityEmail) : [];
-
-    try {
-      const res = await fetch('/api/data', {
-        method: 'POST',
-        headers: this.getHeaders(pin),
-        body: JSON.stringify({
-          entity: 'members',
-          action: 'delete',
-          id,
-          authorityEmail
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.success && Array.isArray(data.data)) {
-          if (typeof StorageService !== 'undefined') {
-            StorageService.hydrateTeamMembers(data.data, Date.now());
-          }
-          if (typeof RealtimeService !== 'undefined') {
-            RealtimeService.publishCloudEvent('members:updated', data.data, { action: 'delete', authorityEmail, timestamp: Date.now() });
-          }
-          return data;
-        }
-      }
-    } catch (err) {
-      console.warn('API deleteMember fallback to local storage:', err);
+  async deleteMember(id) {
+    const res = await this.requestJson('/api/data', {
+      method: 'POST',
+      body: JSON.stringify({ entity: 'members', action: 'delete', id })
+    });
+    if (res.success && Array.isArray(res.data)) {
+      StorageService.hydrateTeamMembers(res.data, Date.now(), true);
+      this.notifyChange('members:updated');
     }
-
-    if (typeof RealtimeService !== 'undefined') {
-      RealtimeService.publishCloudEvent('members:updated', localUpdated, { action: 'delete', authorityEmail, timestamp: Date.now() });
-    }
-    return { success: true, localOnly: true, data: localUpdated, message: 'Member removed successfully.' };
+    return res;
   },
 
-  // ==========================================
-  // --- EVENTS API ---
-  // ==========================================
-  async saveEvent(event, pin, authorityEmail) {
-    const localUpdated = typeof StorageService !== 'undefined' ? StorageService.saveEvent(event, authorityEmail) : [event];
-
-    try {
-      const res = await fetch('/api/data', {
-        method: 'POST',
-        headers: this.getHeaders(pin),
-        body: JSON.stringify({
-          entity: 'events',
-          action: 'save',
-          data: event,
-          authorityEmail
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.success && Array.isArray(data.data)) {
-          if (typeof StorageService !== 'undefined') {
-            StorageService.hydrateEvents(data.data, Date.now());
-          }
-          if (typeof RealtimeService !== 'undefined') {
-            RealtimeService.publishCloudEvent('events:updated', data.data, { action: 'save', authorityEmail, timestamp: Date.now() });
-          }
-          return data;
-        }
-      }
-    } catch (err) {
-      console.warn('API saveEvent fallback to local storage:', err);
+  async saveEvent(event) {
+    const res = await this.requestJson('/api/data', {
+      method: 'POST',
+      body: JSON.stringify({ entity: 'events', action: 'save', data: event })
+    });
+    if (res.success && Array.isArray(res.data)) {
+      StorageService.hydrateEvents(res.data, Date.now(), true);
+      this.notifyChange('events:updated');
     }
-
-    if (typeof RealtimeService !== 'undefined') {
-      RealtimeService.publishCloudEvent('events:updated', localUpdated, { action: 'save', authorityEmail, timestamp: Date.now() });
-    }
-    return { success: true, localOnly: true, data: currentEvents, message: 'Session saved successfully.' };
+    return res;
   },
 
-  async deleteEvent(id, pin, authorityEmail) {
-    const localUpdated = typeof StorageService !== 'undefined' ? StorageService.deleteEvent(id, authorityEmail) : [];
-
-    try {
-      const res = await fetch('/api/data', {
-        method: 'POST',
-        headers: this.getHeaders(pin),
-        body: JSON.stringify({
-          entity: 'events',
-          action: 'delete',
-          id,
-          authorityEmail
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.success && Array.isArray(data.data)) {
-          if (typeof StorageService !== 'undefined') {
-            StorageService.hydrateEvents(data.data, Date.now());
-          }
-          if (typeof RealtimeService !== 'undefined') {
-            RealtimeService.publishCloudEvent('events:updated', data.data, { action: 'delete', authorityEmail, timestamp: Date.now() });
-          }
-          return data;
-        }
-      }
-    } catch (err) {
-      console.warn('API deleteEvent fallback to local storage:', err);
+  async deleteEvent(id) {
+    const res = await this.requestJson('/api/data', {
+      method: 'POST',
+      body: JSON.stringify({ entity: 'events', action: 'delete', id })
+    });
+    if (res.success && Array.isArray(res.data)) {
+      StorageService.hydrateEvents(res.data, Date.now(), true);
+      this.notifyChange('events:updated');
     }
-
-    if (typeof RealtimeService !== 'undefined') {
-      RealtimeService.publishCloudEvent('events:updated', localUpdated, { action: 'delete', authorityEmail, timestamp: Date.now() });
-    }
-    return { success: true, localOnly: true, data: localUpdated, message: 'Session removed successfully.' };
+    return res;
   },
 
-  // ==========================================
-  // --- VISION & MISSION API ---
-  // ==========================================
-  async saveVisionMission(visionMissionData, pin, authorityEmail) {
-    const localUpdated = typeof StorageService !== 'undefined' ? StorageService.saveVisionMission(visionMissionData, authorityEmail) : visionMissionData;
-
-    try {
-      const res = await fetch('/api/data', {
-        method: 'POST',
-        headers: this.getHeaders(pin),
-        body: JSON.stringify({
-          entity: 'visionMission',
-          action: 'save',
-          data: visionMissionData,
-          authorityEmail
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.success && data.data) {
-          if (typeof StorageService !== 'undefined') {
-            StorageService.hydrateVisionMission(data.data, Date.now());
-          }
-          if (typeof RealtimeService !== 'undefined') {
-            RealtimeService.publishCloudEvent('visionMission:updated', data.data, { action: 'save', authorityEmail, timestamp: Date.now() });
-          }
-          return data;
-        }
-      }
-    } catch (err) {
-      console.warn('API saveVisionMission fallback to local storage:', err);
+  async saveVisionMission(visionMissionData) {
+    const res = await this.requestJson('/api/data', {
+      method: 'POST',
+      body: JSON.stringify({ entity: 'visionMission', action: 'save', data: visionMissionData })
+    });
+    if (res.success && res.data && typeof res.data === 'object') {
+      StorageService.hydrateVisionMission(res.data, Date.now(), true);
+      this.notifyChange('visionMission:updated');
     }
-
-    if (typeof RealtimeService !== 'undefined') {
-      RealtimeService.publishCloudEvent('visionMission:updated', localUpdated, { action: 'save', authorityEmail, timestamp: Date.now() });
-    }
-    return { success: true, localOnly: true, data: localUpdated, message: 'Charter saved successfully.' };
+    return res;
   },
 
-  // ==========================================
-  // --- MEDIA GALLERY API ---
-  // ==========================================
-  async saveMedia(item, pin, authorityEmail) {
-    const localUpdated = typeof StorageService !== 'undefined' ? StorageService.saveMedia(item, authorityEmail) : [item];
-
-    try {
-      const res = await fetch('/api/data', {
-        method: 'POST',
-        headers: this.getHeaders(pin),
-        body: JSON.stringify({
-          entity: 'media',
-          action: 'save',
-          data: item,
-          authorityEmail
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.success && Array.isArray(data.data)) {
-          if (typeof StorageService !== 'undefined') {
-            StorageService.hydrateMedia(data.data, Date.now());
-          }
-          if (typeof RealtimeService !== 'undefined') {
-            RealtimeService.publishCloudEvent('media:updated', data.data, { action: 'save', authorityEmail, timestamp: Date.now() });
-          }
-          return data;
-        }
-      }
-    } catch (err) {
-      console.warn('API saveMedia fallback to local storage:', err);
+  async saveMedia(item) {
+    const res = await this.requestJson('/api/data', {
+      method: 'POST',
+      body: JSON.stringify({ entity: 'media', action: 'save', data: item })
+    });
+    if (res.success && Array.isArray(res.data)) {
+      StorageService.hydrateMedia(res.data, Date.now(), true);
+      this.notifyChange('media:updated');
     }
-
-    if (typeof RealtimeService !== 'undefined') {
-      RealtimeService.publishCloudEvent('media:updated', localUpdated, { action: 'save', authorityEmail, timestamp: Date.now() });
-    }
-    return { success: true, localOnly: true, data: localUpdated, message: 'Media saved successfully.' };
+    return res;
   },
 
-  async deleteMedia(id, pin, authorityEmail) {
-    const localUpdated = typeof StorageService !== 'undefined' ? StorageService.deleteMedia(id, authorityEmail) : [];
-
-    try {
-      const res = await fetch('/api/data', {
-        method: 'POST',
-        headers: this.getHeaders(pin),
-        body: JSON.stringify({
-          entity: 'media',
-          action: 'delete',
-          id,
-          authorityEmail
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.success && Array.isArray(data.data)) {
-          if (typeof StorageService !== 'undefined') {
-            StorageService.hydrateMedia(data.data, Date.now());
-          }
-          if (typeof RealtimeService !== 'undefined') {
-            RealtimeService.publishCloudEvent('media:updated', data.data, { action: 'delete', authorityEmail, timestamp: Date.now() });
-          }
-          return data;
-        }
-      }
-    } catch (err) {
-      console.warn('API deleteMedia fallback to local storage:', err);
+  async deleteMedia(id) {
+    const res = await this.requestJson('/api/data', {
+      method: 'POST',
+      body: JSON.stringify({ entity: 'media', action: 'delete', id })
+    });
+    if (res.success && Array.isArray(res.data)) {
+      StorageService.hydrateMedia(res.data, Date.now(), true);
+      this.notifyChange('media:updated');
     }
-
-    if (typeof RealtimeService !== 'undefined') {
-      RealtimeService.publishCloudEvent('media:updated', localUpdated, { action: 'delete', authorityEmail, timestamp: Date.now() });
-    }
-    return { success: true, localOnly: true, data: localUpdated, message: 'Media removed successfully.' };
+    return res;
   },
 
-  // ==========================================
-  // --- SETTINGS API ---
-  // ==========================================
-  async saveSettings(settings, pin, authorityEmail) {
-    const localUpdated = typeof StorageService !== 'undefined' ? StorageService.saveSettings(settings, authorityEmail) : settings;
-
-    try {
-      const res = await fetch('/api/data', {
-        method: 'POST',
-        headers: this.getHeaders(pin),
-        body: JSON.stringify({
-          entity: 'settings',
-          action: 'save',
-          data: settings,
-          authorityEmail
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.success && data.data) {
-          if (typeof StorageService !== 'undefined') {
-            StorageService.hydrateSettings(data.data, Date.now());
-          }
-          if (typeof RealtimeService !== 'undefined') {
-            RealtimeService.publishCloudEvent('settings:updated', data.data, { action: 'save', authorityEmail, timestamp: Date.now() });
-          }
-          return data;
-        }
-      }
-    } catch (err) {
-      console.warn('API saveSettings fallback to local storage:', err);
+  async saveSettings(settings) {
+    const res = await this.requestJson('/api/data', {
+      method: 'POST',
+      body: JSON.stringify({ entity: 'settings', action: 'save', data: settings })
+    });
+    if (res.success && res.data && typeof res.data === 'object') {
+      StorageService.hydrateSettings(res.data, Date.now(), true);
+      this.notifyChange('settings:updated');
     }
-
-    if (typeof RealtimeService !== 'undefined') {
-      RealtimeService.publishCloudEvent('settings:updated', localUpdated, { action: 'save', authorityEmail, timestamp: Date.now() });
-    }
-    return { success: true, localOnly: true, data: localUpdated, message: 'Settings saved successfully.' };
+    return res;
   },
 
-  // ==========================================
-  // --- AUDIT LOGS API ---
-  // ==========================================
-  async clearAuditLogs(pin, authorityEmail) {
-    if (typeof StorageService !== 'undefined') {
-      StorageService.clearAuditLogs(authorityEmail);
+  async clearAuditLogs() {
+    const res = await this.requestJson('/api/data', {
+      method: 'POST',
+      body: JSON.stringify({ entity: 'auditLogs', action: 'clear' })
+    });
+    if (res.success && Array.isArray(res.data)) {
+      StorageService.hydrateAuditLogs(res.data);
+      this.notifyChange('audit:updated');
     }
-
-    try {
-      const res = await fetch('/api/data', {
-        method: 'POST',
-        headers: this.getHeaders(pin),
-        body: JSON.stringify({
-          entity: 'auditLogs',
-          action: 'clear',
-          authorityEmail
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.success && Array.isArray(data.data)) {
-          if (typeof StorageService !== 'undefined') {
-            StorageService.hydrateAuditLogs(data.data, Date.now());
-          }
-          if (typeof RealtimeService !== 'undefined') {
-            RealtimeService.publishCloudEvent('audit:updated', data.data, { action: 'clear', authorityEmail, timestamp: Date.now() });
-          }
-          return data;
-        }
-      }
-    } catch (err) {
-      console.warn('API clearAuditLogs fallback to local storage:', err);
-    }
-
-    const currentLogs = typeof StorageService !== 'undefined' ? StorageService.getAuditLogs() : [];
-    if (typeof RealtimeService !== 'undefined') {
-      RealtimeService.publishCloudEvent('audit:updated', currentLogs, { action: 'clear', authorityEmail, timestamp: Date.now() });
-    }
-    return { success: true, localOnly: true, data: currentLogs, message: 'Audit logs cleared successfully.' };
+    return res;
   }
 };
+
+if (typeof window !== 'undefined') {
+  window.ApiService = ApiService;
+}

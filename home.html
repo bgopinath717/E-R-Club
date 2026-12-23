@@ -226,6 +226,23 @@
       </div>
     </section>
 
+    <!-- 5.5 Media Gallery Section -->
+    <section id="home-gallery-section" class="section-py" style="background-color: var(--color-surface-subtle); border-top: 1px solid var(--color-border-subtle); display: none;">
+      <div class="container">
+        <div class="section-header">
+          <span class="badge badge-light">CLUB HIGHLIGHTS</span>
+          <h2 class="section-title">Media Gallery</h2>
+          <p style="font-size: 0.95rem; color: var(--color-text-muted); margin-top: 0.5rem;">
+            Moments from our workshops, webinars, ideathons, and hardware prototyping sessions.
+          </p>
+        </div>
+
+        <div id="home-gallery-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.5rem;">
+          <!-- Dynamically populated from StorageService -->
+        </div>
+      </div>
+    </section>
+
     <!-- 6. Footer -->
     <footer class="footer">
       <div class="container">
@@ -337,13 +354,19 @@
         const list = Array.isArray(leadership) && leadership.length > 0 ? leadership : StorageService.getLeadership();
 
         leadGrid.innerHTML = list.map(l => {
-          const hasPhoto = !!(l.photoUrl && typeof l.photoUrl === 'string' && l.photoUrl.trim());
-          const photoHtml = hasPhoto
-            ? `<img src="${l.photoUrl}" alt="${l.name}" class="leader-card-img">`
+          const safePhoto = sanitizeUrl(l.photoUrl, '');
+          const safeName = escapeHtml(l.name);
+          const safePos = escapeHtml(l.position || 'Executive Officer');
+          const safeDept = escapeHtml(l.department || 'ECE');
+          const safeBio = escapeHtml(l.bio || '');
+          const safeEmail = escapeHtml(l.email || '');
+          const safePhone = escapeHtml(l.phone || '');
+          const photoHtml = safePhoto
+            ? `<img src="${escapeHtml(safePhoto)}" alt="${safeName}" class="leader-card-img">`
             : `<div class="leader-card-img leader-card-placeholder">
                 <div class="avatar-initials-wrap">
-                  <div class="avatar-initials-circle">${getInitials(l.name)}</div>
-                  <div class="avatar-role-tag">${l.position || 'OFFICER'}</div>
+                  <div class="avatar-initials-circle">${escapeHtml(getInitials(l.name))}</div>
+                  <div class="avatar-role-tag">${safePos}</div>
                 </div>
               </div>`;
 
@@ -352,14 +375,14 @@
               ${photoHtml}
               <div class="leader-card-body">
                 <div>
-                  <span class="badge badge-light">${l.position || 'Executive Officer'}</span>
-                  <h3 style="font-size: 1.35rem; font-weight: 900; text-transform: uppercase; margin-top: 0.5rem;">${l.name}</h3>
-                  <p style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: var(--color-accent-dark);">${l.department || 'ECE'}</p>
+                  <span class="badge badge-light">${safePos}</span>
+                  <h3 style="font-size: 1.35rem; font-weight: 900; text-transform: uppercase; margin-top: 0.5rem;">${safeName}</h3>
+                  <p style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: var(--color-accent-dark);">${safeDept}</p>
                 </div>
-                <p style="font-size: 0.8rem; color: var(--color-text-muted); line-height: 1.5;">${l.bio || ''}</p>
+                <p style="font-size: 0.8rem; color: var(--color-text-muted); line-height: 1.5;">${safeBio}</p>
                 <div style="border-top: 1px solid var(--color-border-subtle); padding-top: 0.75rem; font-size: 0.75rem; color: var(--color-text-dim); display: flex; flex-direction: column; gap: 0.35rem;">
-                  <div><strong>Email:</strong> ${l.email || 'leader@srmist.edu.in'}</div>
-                  <div><strong>Phone:</strong> ${l.phone || '+91 98765 43210'}</div>
+                  ${safeEmail ? `<div><strong>Email:</strong> ${safeEmail}</div>` : ''}
+                  ${safePhone ? `<div><strong>Phone:</strong> ${safePhone}</div>` : ''}
                 </div>
               </div>
             </div>
@@ -371,20 +394,49 @@
         const teams = Array.isArray(teamsList) && teamsList.length > 0 ? teamsList : StorageService.getTeams();
         const teamsGrid = document.getElementById('home-teams-grid');
         if (teamsGrid) {
-          teamsGrid.innerHTML = teams.map(t => `
+          teamsGrid.innerHTML = teams.map((t, idx) => `
             <div class="team-card">
               <div>
-                <span class="badge badge-light">DIVISION 0${t.order || 1}</span>
-                <h3 style="font-size: 1.35rem; font-weight: 900; text-transform: uppercase; margin: 0.5rem 0;">${t.name}</h3>
-                <p style="font-size: 0.85rem; color: var(--color-text-muted); line-height: 1.6;">${t.description}</p>
+                <span class="badge badge-light">DIVISION ${String(t.order || idx + 1).padStart(2, '0')}</span>
+                <h3 style="font-size: 1.35rem; font-weight: 900; text-transform: uppercase; margin: 0.5rem 0;">${escapeHtml(t.name)}</h3>
+                <p style="font-size: 0.85rem; color: var(--color-text-muted); line-height: 1.6;">${escapeHtml(t.description)}</p>
               </div>
-              <a href="team-details.html?team=${t.id}" class="btn btn-secondary" style="width: 100%; justify-content: space-between;">
+              <a href="team-details.html?team=${encodeURIComponent(t.id)}" class="btn btn-secondary" style="width: 100%; justify-content: space-between;">
                 <span>EXPLORE ROSTER &amp; SCOPE</span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
               </a>
             </div>
           `).join('');
         }
+      }
+
+      function renderGallerySection(mediaList) {
+        const section = document.getElementById('home-gallery-section');
+        const grid = document.getElementById('home-gallery-grid');
+        if (!section || !grid) return;
+
+        const media = Array.isArray(mediaList) ? mediaList : StorageService.getMedia();
+        if (!media || media.length === 0) {
+          section.style.display = 'none';
+          return;
+        }
+
+        section.style.display = 'block';
+        grid.innerHTML = media.map(m => {
+          const safeImg = sanitizeUrl(m.imageUrl, '');
+          if (!safeImg) return '';
+          return `
+            <div class="card-panel" style="padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem;">
+              <img src="${escapeHtml(safeImg)}" alt="${escapeHtml(m.title)}" loading="lazy" style="width: 100%; height: 13rem; object-fit: cover; border-radius: var(--radius-md); border: 1px solid var(--color-border-subtle);">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                <span class="badge badge-light">${escapeHtml(m.category || 'Events')}</span>
+                <span style="font-size: 0.7rem; font-weight: 700; color: var(--color-text-dim);">${escapeHtml(m.date || '')}</span>
+              </div>
+              <h3 style="font-size: 1rem; font-weight: 900; text-transform: uppercase;">${escapeHtml(m.title)}</h3>
+              ${m.description ? `<p style="font-size: 0.82rem; color: var(--color-text-muted); line-height: 1.5;">${escapeHtml(m.description)}</p>` : ''}
+            </div>
+          `;
+        }).join('');
       }
 
       function renderAboutStatement(vmData) {
@@ -399,43 +451,41 @@
         const settings = settingsData || StorageService.getSettings();
         const instaEl = document.getElementById('footer-insta-link');
         const waEl = document.getElementById('footer-wa-link');
-        if (instaEl && settings.instagramUrl) instaEl.href = settings.instagramUrl;
-        if (waEl && settings.whatsappUrl) waEl.href = settings.whatsappUrl;
+        if (instaEl && settings.instagramUrl) {
+          const url = sanitizeUrl(settings.instagramUrl, '');
+          if (url) instaEl.href = url;
+        }
+        if (waEl && settings.whatsappUrl) {
+          const url = sanitizeUrl(settings.whatsappUrl, '');
+          if (url) waEl.href = url;
+        }
       }
 
       function refreshAllHomeViews() {
         renderLeadershipRoster();
         renderTeamsGrid();
+        renderGallerySection();
         renderAboutStatement();
         renderSettingsLinks();
       }
 
-      document.addEventListener('DOMContentLoaded', async () => {
-        // 1. Initial render immediately from local storage
+      document.addEventListener('DOMContentLoaded', () => {
+        // 1. Initial render immediately from cached state (RealtimeService hydrates fresh /api/data once)
         refreshAllHomeViews();
 
-        // 2. Fetch fresh authority data in background if server is running
-        try {
-          if (typeof ApiService !== 'undefined') {
-            ApiService.getAuthority().then(list => {
-              if (Array.isArray(list) && list.length > 0) {
-                renderLeadershipRoster(list);
-              }
-            }).catch(() => {});
-          }
-        } catch {}
-
-        // 3. Listen for Real-Time synchronization events (SSE / BroadcastChannel / Storage)
+        // 2. Listen for Real-Time synchronization events (BroadcastChannel / SSE / polling)
         window.addEventListener('club-realtime-update', (event) => {
           const detail = event.detail || {};
           if (detail.type === 'leadership:updated' || detail.type === 'leadership:photo_updated') {
-            renderLeadershipRoster(detail.data);
+            renderLeadershipRoster(Array.isArray(detail.data) ? detail.data : undefined);
           } else if (detail.type === 'teams:updated') {
-            renderTeamsGrid(detail.data);
+            renderTeamsGrid(Array.isArray(detail.data) ? detail.data : undefined);
+          } else if (detail.type === 'media:updated') {
+            renderGallerySection(Array.isArray(detail.data) ? detail.data : undefined);
           } else if (detail.type === 'visionMission:updated') {
-            renderAboutStatement(detail.data);
+            renderAboutStatement(detail.data && !detail.data.leadership ? detail.data : undefined);
           } else if (detail.type === 'settings:updated') {
-            renderSettingsLinks(detail.data);
+            renderSettingsLinks(detail.data && !detail.data.leadership ? detail.data : undefined);
           } else {
             refreshAllHomeViews();
           }

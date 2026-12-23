@@ -241,10 +241,10 @@
           missionGrid.innerHTML = vm.mission.map((item, idx) => `
             <div style="padding: 1.25rem; border: 1px solid var(--color-border-light); background-color: rgba(239, 246, 255, 0.6); border-radius: var(--radius-md); display: flex; align-items: flex-start; gap: 1rem;">
               <div style="width: 1.75rem; height: 1.75rem; background-color: var(--color-primary); color: #FFFFFF; font-weight: 900; font-size: 0.75rem; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); flex-shrink: 0;">
-                0${idx + 1}
+                ${String(idx + 1).padStart(2, '0')}
               </div>
               <p style="font-size: 0.85rem; font-weight: 600; line-height: 1.5; color: var(--color-text-main);">
-                ${item}
+                ${escapeHtml(item)}
               </p>
             </div>
           `).join('');
@@ -256,7 +256,7 @@
           objContainer.innerHTML = vm.objectives.map(obj => `
             <div style="display: flex; align-items: flex-start; gap: 0.75rem; border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 0.75rem;">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-sky" style="flex-shrink: 0; margin-top: 0.15rem;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
-              <p style="font-size: 0.85rem; color: var(--color-text-light); font-weight: 600; line-height: 1.5;">${obj}</p>
+              <p style="font-size: 0.85rem; color: var(--color-text-light); font-weight: 600; line-height: 1.5;">${escapeHtml(obj)}</p>
             </div>
           `).join('');
         }
@@ -267,7 +267,7 @@
           learnList.innerHTML = vm.whatStudentsLearn.map(item => `
             <li style="display: flex; align-items: center; gap: 0.75rem; font-size: 0.85rem; font-weight: 600; color: var(--color-text-main);">
               <span style="width: 6px; height: 6px; border-radius: 50%; background-color: var(--color-primary-hover); flex-shrink: 0;"></span>
-              <span>${item}</span>
+              <span>${escapeHtml(item)}</span>
             </li>
           `).join('');
         }
@@ -278,7 +278,7 @@
           benefitsList.innerHTML = vm.benefits.map(item => `
             <li style="display: flex; align-items: center; gap: 0.75rem; font-size: 0.85rem; font-weight: 600; color: var(--color-text-main);">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-accent" style="flex-shrink: 0;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
-              <span>${item}</span>
+              <span>${escapeHtml(item)}</span>
             </li>
           `).join('');
         }

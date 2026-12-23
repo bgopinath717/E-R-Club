@@ -181,7 +181,7 @@
       function updateDivisionPicker(teams, selectedId) {
         const selectPicker = document.getElementById('division-select-picker');
         if (selectPicker && teams && teams.length > 0) {
-          selectPicker.innerHTML = teams.map(t => `<option value="${t.id}" ${t.id === selectedId ? 'selected' : ''}>${t.name}</option>`).join('');
+          selectPicker.innerHTML = teams.map(t => `<option value="${escapeHtml(t.id)}" ${t.id === selectedId ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('');
         }
       }
 
@@ -201,16 +201,16 @@
         updateDivisionPicker(teams, currentSelectedTeamId);
 
         const members = StorageService.getTeamMembers().filter(m => m.teamId === team.id);
-        const head = members.find(m => m.isHead || m.position.toLowerCase().includes('head') || m.position.toLowerCase().includes('lead'));
+        const head = members.find(m => m.isHead || (m.position || '').toLowerCase().includes('head') || (m.position || '').toLowerCase().includes('lead'));
         const regularMembers = members.filter(m => m.id !== head?.id);
 
         // Overview Card
         const overviewCard = document.getElementById('team-overview-card');
         if (overviewCard) {
           overviewCard.innerHTML = `
-            <span class="badge badge-upcoming">FUNCTIONAL DIVISION 0${team.order || 1}</span>
-            <h1 style="font-size: 2.25rem; font-weight: 900; text-transform: uppercase; color: #FFFFFF; margin: 0.75rem 0;">${team.name}</h1>
-            <p style="font-size: 1rem; color: var(--color-text-light); line-height: 1.6; max-width: 800px; margin-bottom: 1.5rem;">${team.description}</p>
+            <span class="badge badge-upcoming">FUNCTIONAL DIVISION ${String(team.order || 1).padStart(2, '0')}</span>
+            <h1 style="font-size: 2.25rem; font-weight: 900; text-transform: uppercase; color: #FFFFFF; margin: 0.75rem 0;">${escapeHtml(team.name)}</h1>
+            <p style="font-size: 1rem; color: var(--color-text-light); line-height: 1.6; max-width: 800px; margin-bottom: 1.5rem;">${escapeHtml(team.description)}</p>
             
             <div style="border-top: 1px solid rgba(255, 255, 255, 0.15); padding-top: 1rem;">
               <h4 style="font-size: 0.7rem; font-weight: 900; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-accent); margin-bottom: 0.75rem;">Core Responsibilities</h4>
@@ -218,7 +218,7 @@
                 ${(team.responsibilities || []).map(r => `
                   <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: #FFFFFF; font-weight: 600;">
                     <span style="width: 6px; height: 6px; border-radius: 50%; background-color: var(--color-accent); flex-shrink: 0;"></span>
-                    <span>${r}</span>
+                    <span>${escapeHtml(r)}</span>
                   </div>
                 `).join('')}
               </div>
@@ -230,27 +230,27 @@
         const headContainer = document.getElementById('team-head-container');
         if (headContainer) {
           if (head) {
-            const hasHeadPhoto = !!(head.photoUrl && typeof head.photoUrl === 'string' && head.photoUrl.trim());
-            const headThumbHtml = hasHeadPhoto
-              ? `<img src="${head.photoUrl}" alt="${head.name}" style="width: 8rem; height: 8rem; border-radius: var(--radius-md); object-fit: cover; border: 2px solid var(--color-primary-hover); flex-shrink: 0;">`
-              : `<div style="width: 8rem; height: 8rem; border-radius: var(--radius-md); background: var(--color-primary-dark); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 2rem; border: 2px solid var(--color-primary-hover); flex-shrink: 0;">${getInitials(head.name)}</div>`;
+            const safeHeadPhoto = sanitizeUrl(head.photoUrl, '');
+            const headThumbHtml = safeHeadPhoto
+              ? `<img src="${escapeHtml(safeHeadPhoto)}" alt="${escapeHtml(head.name)}" style="width: 8rem; height: 8rem; border-radius: var(--radius-md); object-fit: cover; border: 2px solid var(--color-primary-hover); flex-shrink: 0;">`
+              : `<div style="width: 8rem; height: 8rem; border-radius: var(--radius-md); background: var(--color-primary-dark); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 2rem; border: 2px solid var(--color-primary-hover); flex-shrink: 0;">${escapeHtml(getInitials(head.name))}</div>`;
 
             headContainer.innerHTML = `
-              <div class="card-panel" style="display: flex; flex-direction: column; gap: 1.5rem;" class="md-flex-row">
+              <div class="card-panel md-flex-row" style="display: flex; flex-direction: column; gap: 1.5rem;">
                 ${headThumbHtml}
                 <div style="display: flex; flex-direction: column; justify-content: space-between; gap: 1rem; flex: 1;">
                   <div>
-                    <span class="badge badge-light">${head.position}</span>
-                    <h3 style="font-size: 1.5rem; font-weight: 900; text-transform: uppercase; margin-top: 0.5rem;">${head.name}</h3>
-                    <p style="font-size: 0.75rem; font-weight: 800; text-transform: uppercase; color: var(--color-accent-dark);">${head.department || 'ECE'} • ${head.classYear || ''}</p>
+                    <span class="badge badge-light">${escapeHtml(head.position)}</span>
+                    <h3 style="font-size: 1.5rem; font-weight: 900; text-transform: uppercase; margin-top: 0.5rem;">${escapeHtml(head.name)}</h3>
+                    <p style="font-size: 0.75rem; font-weight: 800; text-transform: uppercase; color: var(--color-accent-dark);">${escapeHtml(head.department || 'ECE')} • ${escapeHtml(head.classYear || '')}</p>
                   </div>
 
                   <div style="background-color: var(--color-light-bg); border: 1px solid var(--color-border-light); border-radius: var(--radius-md); padding: 1rem; display: grid; grid-template-columns: 1fr; gap: 0.75rem;" class="md-grid-2">
                     <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem;">
-                      <strong>Email:</strong> <span>${head.email || 'head@srmist.edu.in'}</span>
+                      <strong>Email:</strong> <span>${escapeHtml(head.email || '—')}</span>
                     </div>
                     <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem;">
-                      <strong>Phone:</strong> <span>${head.phone || '+91 98765 43210'}</span>
+                      <strong>Phone:</strong> <span>${escapeHtml(head.phone || '—')}</span>
                     </div>
                   </div>
                 </div>
@@ -270,19 +270,19 @@
         if (membersGrid) {
           if (regularMembers.length > 0) {
             membersGrid.innerHTML = regularMembers.map(m => {
-              const hasMemPhoto = !!(m.photoUrl && typeof m.photoUrl === 'string' && m.photoUrl.trim());
-              const memThumbHtml = hasMemPhoto
-                ? `<img src="${m.photoUrl}" alt="${m.name}" style="width: 4rem; height: 4rem; border-radius: var(--radius-sm); object-fit: cover; border: 1px solid var(--color-primary-hover); flex-shrink: 0;">`
-                : `<div style="width: 4rem; height: 4rem; border-radius: var(--radius-sm); background: var(--color-primary-dark); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 1.1rem; border: 1px solid var(--color-primary-hover); flex-shrink: 0;">${getInitials(m.name)}</div>`;
+              const safeMemPhoto = sanitizeUrl(m.photoUrl, '');
+              const memThumbHtml = safeMemPhoto
+                ? `<img src="${escapeHtml(safeMemPhoto)}" alt="${escapeHtml(m.name)}" style="width: 4rem; height: 4rem; border-radius: var(--radius-sm); object-fit: cover; border: 1px solid var(--color-primary-hover); flex-shrink: 0;">`
+                : `<div style="width: 4rem; height: 4rem; border-radius: var(--radius-sm); background: var(--color-primary-dark); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 1.1rem; border: 1px solid var(--color-primary-hover); flex-shrink: 0;">${escapeHtml(getInitials(m.name))}</div>`;
 
               return `
                 <div class="card-panel" style="display: flex; align-items: flex-start; gap: 1rem;">
                   ${memThumbHtml}
                   <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                    <h4 style="font-size: 1rem; font-weight: 900; text-transform: uppercase;">${m.name}</h4>
-                    <p style="font-size: 0.65rem; font-weight: 900; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-primary-hover);">${m.position}</p>
-                    <p style="font-size: 0.75rem; color: var(--color-text-muted); font-weight: 600;">${m.department || 'ECE'} • ${m.classYear || ''}</p>
-                    <p style="font-size: 0.72rem; color: var(--color-text-dim);">${m.email || ''}</p>
+                    <h4 style="font-size: 1rem; font-weight: 900; text-transform: uppercase;">${escapeHtml(m.name)}</h4>
+                    <p style="font-size: 0.65rem; font-weight: 900; letter-spacing: 0.15em; text-transform: uppercase; color: var(--color-primary-hover);">${escapeHtml(m.position)}</p>
+                    <p style="font-size: 0.75rem; color: var(--color-text-muted); font-weight: 600;">${escapeHtml(m.department || 'ECE')} • ${escapeHtml(m.classYear || '')}</p>
+                    <p style="font-size: 0.72rem; color: var(--color-text-dim);">${escapeHtml(m.email || '')}</p>
                   </div>
                 </div>
               `;

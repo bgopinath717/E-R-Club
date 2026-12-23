@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const outDir = path.resolve('public');
 if (fs.existsSync(outDir)) {
@@ -12,6 +12,8 @@ function copyRecursive(src, dest) {
   if (stats.isDirectory()) {
     fs.mkdirSync(dest, { recursive: true });
     for (const file of fs.readdirSync(src)) {
+      // Skip hidden tool metadata directories/files such as .aistudio
+      if (file.startsWith('.')) continue;
       copyRecursive(path.join(src, file), path.join(dest, file));
     }
   } else {
@@ -19,17 +21,27 @@ function copyRecursive(src, dest) {
   }
 }
 
-// Copy directories
+// Copy public frontend directories only (do NOT expose data/ JSON files statically)
 if (fs.existsSync('assets')) copyRecursive('assets', path.join(outDir, 'assets'));
 if (fs.existsSync('css')) copyRecursive('css', path.join(outDir, 'css'));
-if (fs.existsSync('js')) copyRecursive('js', path.join(outDir, 'js'));
-if (fs.existsSync('data')) copyRecursive('data', path.join(outDir, 'data'));
+if (fs.existsSync('js')) {
+  fs.mkdirSync(path.join(outDir, 'js'), { recursive: true });
+  for (const file of fs.readdirSync('js')) {
+    // Only copy active frontend scripts (skip unused legacy app.js if not referenced)
+    if (file === 'app.js') continue;
+    if (file.endsWith('.js')) {
+      fs.copyFileSync(path.join('js', file), path.join(outDir, 'js', file));
+    }
+  }
+}
 
-// Copy HTML and root assets
+// Copy HTML pages and root static assets
+const allowedRootExts = new Set(['.html', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.ico']);
 for (const file of fs.readdirSync('.')) {
-  if (file.endsWith('.html') || file === '.nojekyll' || file.endsWith('.png') || file.endsWith('.jpg')) {
+  const ext = path.extname(file).toLowerCase();
+  if (allowedRootExts.has(ext) || file === '.nojekyll') {
     fs.copyFileSync(file, path.join(outDir, file));
   }
 }
 
-console.log('Build successful! All static assets exported to public/');
+console.log('Build successful! All public static assets exported to public/');
