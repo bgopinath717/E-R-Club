@@ -24,10 +24,25 @@ const MIME_TYPES = {
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon'
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8'
 };
 
 // Public static asset allowlist (prevents exposing api/, data/, server.js, .git/, .env, etc.)
+const PUBLIC_ROOT_FILES = new Set([
+  '/index.html',
+  '/home.html',
+  '/vision-mission.html',
+  '/roadmap.html',
+  '/team-details.html',
+  '/my-account.html',
+  '/authority-dashboard.html',
+  '/robots.txt',
+  '/sitemap.xml',
+  '/site.webmanifest'
+]);
 const PUBLIC_ROOT_HTML = new Set([
   '/index.html',
   '/home.html',
@@ -38,7 +53,7 @@ const PUBLIC_ROOT_HTML = new Set([
   '/authority-dashboard.html'
 ]);
 const PUBLIC_ASSET_PREFIXES = ['/assets/', '/css/', '/js/'];
-const PUBLIC_ASSET_EXTS = new Set(['.html', '.css', '.js', '.jpg', '.jpeg', '.png', '.webp', '.svg', '.ico']);
+const PUBLIC_ASSET_EXTS = new Set(['.html', '.css', '.js', '.jpg', '.jpeg', '.png', '.webp', '.svg', '.ico', '.txt', '.xml', '.webmanifest']);
 
 function setStaticSecurityHeaders(res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -60,9 +75,9 @@ function resolvePublicFile(rawPath) {
     return null;
   }
 
-  const isAllowedRootHtml = PUBLIC_ROOT_HTML.has(reqPath);
+  const isAllowedRootFile = PUBLIC_ROOT_FILES.has(reqPath);
   const isAllowedPrefix = PUBLIC_ASSET_PREFIXES.some(prefix => reqPath.startsWith(prefix));
-  if (!isAllowedRootHtml && !isAllowedPrefix) {
+  if (!isAllowedRootFile && !isAllowedPrefix) {
     return null;
   }
 

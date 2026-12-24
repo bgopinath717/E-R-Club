@@ -1,0 +1,18 @@
+{
+  "name": "Embedded & Robotics Club — SRM IST Ramapuram",
+  "short_name": "E&R Club",
+  "description": "Official portal of the Embedded & Robotics Club, Department of Electronics and Communication Engineering, SRM IST Ramapuram Campus, Chennai.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#1E3A8A",
+  "lang": "en-IN",
+  "icons": [
+    {
+      "src": "/assets/images/club_logo.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

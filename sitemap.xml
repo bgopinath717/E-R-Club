@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://www.erclub.in/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://www.erclub.in/assets/images/club_logo.png</image:loc>
+      <image:title>Embedded &amp; Robotics Club Logo — SRM IST Ramapuram</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.erclub.in/assets/images/club_poster.jpg</image:loc>
+      <image:title>Embedded &amp; Robotics Club Official Presentation Poster</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.erclub.in/home</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+    <image:image>
+      <image:loc>https://www.erclub.in/assets/images/robot_mascot_1786262899587.jpg</image:loc>
+      <image:title>Embedded &amp; Robotics Club Mascot — SRM IST Ramapuram</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.erclub.in/assets/images/srm_ramapuram_logo.png</image:loc>
+      <image:title>SRM Institute of Science and Technology, Ramapuram Campus</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.erclub.in/roadmap</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.90</priority>
+  </url>
+  <url>
+    <loc>https://www.erclub.in/vision-mission</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://www.erclub.in/team-details</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+</urlset>

@@ -35,8 +35,8 @@ if (fs.existsSync('js')) {
   }
 }
 
-// Copy HTML pages and root static assets
-const allowedRootExts = new Set(['.html', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.ico']);
+// Copy HTML pages, SEO files, manifest, and root static assets
+const allowedRootExts = new Set(['.html', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.ico', '.txt', '.xml', '.webmanifest']);
 for (const file of fs.readdirSync('.')) {
   const ext = path.extname(file).toLowerCase();
   if (allowedRootExts.has(ext) || file === '.nojekyll') {

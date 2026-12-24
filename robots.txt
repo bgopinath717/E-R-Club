@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Allow: /home
+Allow: /vision-mission
+Allow: /roadmap
+Allow: /team-details
+
+Disallow: /authority-dashboard
+Disallow: /authority-dashboard.html
+Disallow: /my-account
+Disallow: /my-account.html
+Disallow: /api/
+
+Sitemap: https://www.erclub.in/sitemap.xml
